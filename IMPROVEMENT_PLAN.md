@@ -1,11 +1,61 @@
 # Improvement plan
 
-Lessons distilled from building **url-checker** (a NestJS + React/Vite + Tailwind app) on
-top of this template. Each item records the problem that actually surfaced during that
-build, the concrete change for this template, and a rough effort estimate.
+Lessons distilled from real projects built on (or alongside) this template. Each item
+records the problem that actually surfaced during a build, the concrete change for this
+template, and a rough effort estimate.
+
+Two waves so far:
+
+- **Wave 1 (#1–#14)** — **url-checker** (a NestJS + React/Vite + Tailwind app): build & DX
+  papercuts, missing infrastructure.
+- **Wave 2 (#15–#30)** — a much larger multi-tenant production platform
+  (NestJS + TypeORM + React; kept anonymous, referred to below as **the wave-2 project**):
+  a full security/robustness audit (60+ backend, 30 frontend findings) distilled down to
+  what generalizes to this stack.
 
 Priorities: **P0** = cheap build/DX papercuts we hit head-on · **P1** = missing
 infrastructure that proved its worth · **P2** = optional patterns · **P3** = docs/meta.
+
+---
+
+## 📋 Status overview
+
+**0 done · 30 open · 30 total** (as of 2026-07-10). `✅` = done · `⬜` = open. Flip an
+item to `✅` here when it lands in the template. Ctrl-F the number to jump to the full
+entry.
+
+| #   | Group             | Item                                                    | Status |
+| --- | ----------------- | ------------------------------------------------------- | ------ |
+| 1   | W1 · P0 Build/DX  | Flatten the backend `dist/` output                      | ⬜     |
+| 2   | W1 · P0 Build/DX  | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ⬜     |
+| 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`           | ⬜     |
+| 4   | W1 · P0 Build/DX  | Make `start:dev` watch reliable (incremental race)      | ⬜     |
+| 5   | W1 · P0 Build/DX  | Root Jest config for the monorepo                       | ⬜     |
+| 6   | W1 · P1 Infra     | Docker multi-stage images + compose                     | ⬜     |
+| 7   | W1 · P1 Infra     | GitHub Actions CI                                       | ⬜     |
+| 8   | W1 · P1 Infra     | Pin Node version, align `@types/node`                   | ⬜     |
+| 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                  | ⬜     |
+| 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`             | ⬜     |
+| 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                 | ⬜     |
+| 12  | W1 · P2 Patterns  | Pre-commit hooks (husky + lint-staged)                  | ⬜     |
+| 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                  | ⬜     |
+| 14  | W1 · P3 Docs      | README & docs index polish                              | ⬜     |
+| 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id` | ⬜     |
+| 16  | W2 · Security     | Security headers (helmet) + rate limiting               | ⬜     |
+| 17  | W2 · Security     | Uploads: magic-byte content sniffing before the bucket  | ⬜     |
+| 18  | W2 · Security     | `no-floating-promises` → error + process-level nets     | ⬜     |
+| 19  | W2 · Security     | Exception filter logs 5xx + stable `errorCode` channel  | ⬜     |
+| 20  | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy)      | ⬜     |
+| 21  | W2 · Data & tests | Test hygiene: no shared DB; guards tested first         | ⬜     |
+| 22  | W2 · Frontend     | Memoize context values; always-mounted providers        | ⬜     |
+| 23  | W2 · Frontend     | Error boundaries from day one                           | ⬜     |
+| 24  | W2 · Frontend     | Route-level code-splitting baseline                     | ⬜     |
+| 25  | W2 · Frontend     | Tailwind v4 cascade-layer convention                    | ⬜     |
+| 26  | W2 · Frontend     | Dialog a11y: focus containment                          | ⬜     |
+| 27  | W2 · Tooling/docs | Backend tsconfig strictness parity                      | ⬜     |
+| 28  | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin                 | ⬜     |
+| 29  | W2 · Tooling/docs | Pattern doc: webhook receivers                          | ⬜     |
+| 30  | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs                     | ⬜     |
 
 ---
 
@@ -50,8 +100,8 @@ them and the implied `rootDir`.
     "rootDir": "./src",
     "outDir": "./dist",
     // drop baseUrl — paths now resolve relative to this tsconfig
-    "paths": { "@common/*": ["../common/*"] }
-  }
+    "paths": { "@common/*": ["../common/*"] },
+  },
 }
 ```
 
@@ -70,7 +120,7 @@ CSS-lint options — it does **not** pin the SDK.
 ```jsonc
 {
   "typescript.tsdk": "node_modules/typescript/lib",
-  "typescript.enablePromptUseWorkspaceTsdk": true
+  "typescript.enablePromptUseWorkspaceTsdk": true,
 }
 ```
 
@@ -96,7 +146,7 @@ transpile the TypeScript → false "failures"; watch-mode also reports "no tests
 **Change.** Add `jest.config.js` at the root:
 
 ```js
-module.exports = { projects: ['<rootDir>/backend'] };
+module.exports = { projects: ["<rootDir>/backend"] };
 ```
 
 Now `npx jest` and editor runners work from the root. Add `isolatedModules: true` for
@@ -203,11 +253,304 @@ url-checker did). **Effort:** XS.
 
 ---
 
+## Wave 2 — lessons from a production-platform audit
+
+The wave-2 project is a multi-tenant booking platform with IoT integrations
+(NestJS + TypeORM + React) that went through a full 9-dimension audit (tenant isolation,
+auth/crypto, schema, error handling, testing, performance, i18n, config, docs drift). The items below are the findings that would have
+been free to prevent at template level. Gotcha-class discoveries here should also land in
+the #13 gotchas doc.
+
+### Security baseline (backend) — P0 for any app with real users
+
+#### 15. Authenticate API requests on the backend; drop the `x-user-id` header
+
+**Problem.** The template's Nest API currently has **no authentication at all**: every
+route is open, and `frontend/src/api/axios.ts` sends the caller's identity as a plain
+`x-user-id` header read from localStorage — any HTTP client can impersonate any user by
+setting that header. The single biggest bug class in the wave-2 audit was exactly this
+shape: endpoints that trusted a client-supplied identifier instead of binding the resource
+to the **verified** caller (cross-tenant financial reads, other tenants' profiles, private
+records disclosed via a bookmark endpoint).
+
+**Change.**
+
+- Add a global `SupabaseAuthGuard`: read `Authorization: Bearer`, verify the Supabase JWT
+  (`supabase.auth.getClaims()` / `getUser(token)`), attach the payload to `request.user`.
+  Provide `@Public()` (opt-out) and `@CurrentUser()` (param decorator).
+- Convention: handlers derive identity/ownership **only** from `request.user` — never from
+  headers, body fields, or query params.
+- Delete the `x-user-id` block from the axios request interceptor.
+- Make `SupabaseService.getClient()` honestly RLS-scoped: expose a per-request
+  user client (`createClient(url, publishableKey, { global: { headers: { Authorization:
+'Bearer <user token>' } } })`) so RLS evaluates as the caller; today the "RLS-respecting"
+  client is anonymous. Keep the admin client for privileged paths only.
+- Harden the frontend token helper: `getAuthToken()` decodes the cached JWT with `atob`
+  and no try/catch (one malformed token → every request throws), and token values must
+  never reach `console.*` (the wave-2 project's equivalent util logged raw JWTs on warn paths).
+
+**Effort:** M.
+
+#### 16. Security headers + rate limiting
+
+**Problem.** No `helmet`, no throttling. In the wave-2 project, login/register/refresh/password-reset
+were brute-forceable within the generic global limit, and API responses shipped without
+`nosniff`/frame/HSTS headers.
+
+**Change.** `helmet()` in bootstrap (disable CSP/CORP for a JSON-only API consumed
+cross-origin — they only risk breakage there); `@nestjs/throttler` with global tiers
+(e.g. 10/1s, 50/10s, 300/60s) plus tight `@Throttle` overrides (~5/min) on auth and other
+abuse-prone routes. Gotchas from the wave-2 audit: with **named** throttler tiers, a per-route
+`@Throttle({ default: ... })` overrides nothing — override the named tier; and when
+parsing an origins allow-list, strip trailing slashes — the browser's `Origin` header
+never has one, so `https://app.example.com/` in env silently never matches.
+
+**Effort:** S.
+
+#### 17. File uploads: sniff the real content type before it hits the bucket
+
+**Problem.** The wave-2 project's media upload trusted the client-declared MIME type for the
+allow-list, the object-key extension, **and** the stored `Content-Type` — so an HTML/SVG
+polyglot uploaded as `image/png` would be served back from the public bucket with an
+attacker-chosen type (stored-XSS class). The template has no upload pattern yet; the first
+project that needs one will otherwise copy the naive Multer approach.
+
+**Change.** Ship an optional `media` module as the reference pattern:
+
+- Multer memory storage + explicit size limit.
+- Sniff magic bytes with `file-type`; the **sniffed** type is authoritative for the
+  allow-list check, the object-key extension, and the `contentType` stored with the
+  Supabase Storage object. Never persist `file.mimetype`.
+- Reject buffers with no recognizable signature (HTML/SVG have no image magic bytes, so
+  polyglots fail closed); log declared-vs-sniffed mismatches.
+- Compensate on partial failure: delete the just-uploaded object if the DB row insert
+  fails (or insert a pending row first) — otherwise failed saves orphan objects forever.
+- Gotchas: `file-type` ≥ v17 is **ESM-only** — in a CJS-compiled Nest app load it via a
+  real dynamic import (`load-esm` or equivalent; plain `import()` gets down-leveled to
+  `require()` by tsc) and check its Node `engines` field. And helmet's
+  `X-Content-Type-Options: nosniff` does **not** cover files served straight from the
+  public bucket URL — the stored `Content-Type` is the real defense there.
+
+**Effort:** M.
+
+#### 18. Fire-and-forget promises: make the lint rule an error and add process-level nets
+
+**Problem.** The wave-2 project had 27 `void somePromise()` dispatch sites with no `.catch` — one DB
+hiccup inside any of them meant an unhandled rejection, which terminates the process on
+Node ≥ 15. The rule that catches this class, `no-floating-promises`, existed but at a
+severity nobody reads. This template has the same setup: type-aware ESLint is already on,
+but `@typescript-eslint/no-floating-promises` is `warn`.
+
+**Change.** Flip `no-floating-promises` (and `no-misused-promises`) to `error`.
+Convention: every intentionally un-awaited promise gets an explicit
+`.catch((err) => logger.error(...))`. In `main.ts`, register
+`process.on('unhandledRejection')` (log, keep running) and
+`process.on('uncaughtException')` (log, exit 1) — the existing bootstrap try/catch only
+covers startup, not post-startup rejections.
+
+**Effort:** XS.
+
+#### 19. A global exception filter that logs 5xx + a stable `errorCode` channel
+
+**Problem.** The wave-2 project's global `@Catch()` filter built a clean client response but logged
+nothing — and a global filter **suppresses Nest's default exception logging**, so
+production 500s had no stack traces anywhere. Separately, the frontend needed to react to
+one specific auth failure (deactivated account) and initially keyed off the localized
+message string, which breaks on any rewording or language switch.
+
+**Change.** Add an `AllExceptionsFilter` to the template: status ≥ 500 → log
+`method url status` + the stack before responding (4xx stays unlogged — noise); client
+gets a generic message. Error contract: responses may carry a stable machine-readable
+`errorCode` alongside the human message; the axios interceptor switches on `errorCode`,
+never on message text. While there: make the 401-refresh-retry path distinguish "session
+expired" (redirect to login with a `?reason=` the login page can show) from other 401s —
+silent logouts read as bugs.
+
+**Effort:** S.
+
+### Data integrity & tests — P1
+
+#### 20. Put invariants in the database, not in application checks
+
+**Lesson.** Every concurrency bug in the wave-2 audit was a check-then-act in JS on top of
+a schema that didn't enforce the invariant: duplicate accounts (no unique on email at the
+DB level while login queried by email), two open check-ins per user (uniqueness held only
+in code), overselling capacity (count-then-insert, no lock), duplicate analytics rows (a
+unique index silently dropped by a generated migration). FK `ON DELETE` defaults did the
+opposite damage: hard-deleting a parent CASCADE-deleted user accounts and their history.
+
+**Change (convention + doc; applies to Supabase SQL migrations).**
+
+- Any "at most one" rule → a unique index; "at most one **active**" → a partial unique
+  (`... WHERE ended_at IS NULL`). Map the `23505` violation to a friendly 409; the
+  app-level pre-check is only the fast path for a nice error message, never the guarantee.
+- Capacity/quota checks → a transaction with a row lock (or a constraint). Never
+  count-then-insert.
+- Choose FK `ON DELETE` per relation deliberately: `CASCADE` only for truly-owned
+  ephemeral children, `RESTRICT` when the child carries accounts/history; note the choice
+  in the migration.
+- Keep the schema reproducible from the repo: manage it as committed `supabase migration`
+  files, not dashboard clicks — the wave-2 project's early tables existed only in a
+  long-gone `synchronize` era, so a fresh DB could not be provisioned at all (broke CI and
+  disaster-recovery planning). Review generated migrations before running them; generators
+  happily drop constraints the entities forgot to declare.
+
+**Effort:** S (doc + convention) — pays for itself the first time two requests race.
+
+#### 21. Test hygiene: never point tests at a shared DB; test the security surface first
+
+**Problem.** The wave-2 project's E2E suite ran against — and mutated — the **production** database
+(registered users, deleted rows in `afterAll`). Its most security-critical guards had zero
+tests, while the README advertised a coverage threshold CI never enforced.
+
+**Change.** E2E env points at `supabase start` (local stack) or a dedicated test project;
+add a hard guard in the E2E setup that refuses to run when the DB URL isn't
+local/test-flagged. First specs in any generated project: the auth guard from #15
+(valid/expired/missing token, `@Public` passthrough) and every ownership check — a
+regression there is invisible until it's an incident. If a coverage threshold is claimed,
+actually run `test:cov` in CI.
+
+**Effort:** S–M.
+
+### Frontend hardening — P2
+
+#### 22. Memoize context values; keep providers always-mounted
+
+**Problem (present in this template today).** `AuthProvider` recreates its `value` object
+and both callbacks on every render, so every consumer re-renders on any provider state
+change. In the wave-2 project the same pattern — plus an early `return <Loading/>` placed **before**
+the Provider — caused app-wide re-render churn and an intermittent "useAuth must be used
+within AuthProvider" crash.
+
+**Change.** Wrap `signInWithGoogle`/`signOut` in `useCallback` and the `value` in
+`useMemo` (same for `ThemeProvider`); if a loading gate is ever added, render it _inside_
+the always-mounted Provider, never instead of it.
+
+**Effort:** XS.
+
+#### 23. Error boundaries from day one
+
+**Problem.** The wave-2 project shipped for months with zero error boundaries — any render error
+anywhere produced a blank white screen.
+
+**Change.** Add a small `ErrorBoundary` component: one at the root, one around each
+layout's routed outlet **keyed by route**, so a crashing page keeps the app chrome and
+self-recovers on navigation.
+
+**Effort:** S.
+
+#### 24. Route-level code-splitting baseline
+
+**Problem.** The wave-2 project retrofitted lazy routes only after the initial bundle reached ~1.2 MB
+(a charting lib + a map lib shipped to the landing page). Retrofitting means auditing
+every route and CSS side-effect import by hand; starting lazy is free.
+
+**Change.** In `router.tsx`, load pages with `React.lazy` + one `<Suspense>` boundary per
+layout outlet. The first heavy dependency a project adds (charts, maps, editors) then
+lands in its own chunk by default.
+
+**Effort:** S.
+
+#### 25. Tailwind v4: author custom classes inside a cascade layer
+
+**Problem.** In Tailwind v4 every utility lives in the `utilities` cascade layer, and
+**unlayered author CSS beats layered CSS regardless of specificity or order** — so a plain
+`.icon-btn { display: inline-flex }` in `index.css` silently defeats `lg:hidden` on the
+same element. This cost the wave-2 project a confusing responsive bug and left an app-wide precedence
+migration as tech debt.
+
+**Change.** Convention from the first line of custom CSS: custom component classes go in
+`@layer components { … }` (or `@utility`). Note it in the docs — retrofitting later flips
+precedence app-wide and needs a visual regression pass.
+
+**Effort:** XS now vs M later.
+
+#### 26. Dialog a11y: focus containment (extends #11)
+
+**Lesson.** The wave-2 project's modals all set `role="dialog"` + `aria-modal="true"` and handled
+Escape/initial focus — but nothing trapped Tab or marked the background `inert`, so
+`aria-modal` promised an inertness that wasn't enforced.
+
+**Change.** The a11y baseline's modal primitive should trap focus (or set `inert` on the
+app root while open) from the start.
+
+**Effort:** S.
+
+### Tooling & docs — P3
+
+#### 27. Backend tsconfig strictness parity with the frontend (extends #2)
+
+**Problem.** The frontend compiles with full `strict` + `noUnusedLocals`/
+`noUnusedParameters`; the backend has only `strictNullChecks` with `noImplicitAny: false`.
+The wave-2 project had the same skew, and the lax side is where the audit found the silent bug classes.
+Unused-symbol flags also auto-catch most dead code before it accumulates (the wave-2
+frontend audit deleted ~90 dead files/types that these flags would have flagged at commit
+time).
+
+**Change.** In `backend/tsconfig.json`: `strict: true` (drop the individual flag
+overrides), plus `noUnusedLocals` + `noUnusedParameters`. Do it while the template is
+tiny — retrofitting strictness onto a grown codebase is a project.
+
+**Effort:** S.
+
+#### 28. OpenAPI from day one (`@nestjs/swagger` + the CLI plugin)
+
+**Problem.** The wave-2 project documented its API in hand-written markdown tables, which drifted until
+docs promised behavior the code refused (a documented 5-minute webhook window vs 60 s in
+code; endpoints documented that no longer existed). It then couldn't adopt the swagger
+**CLI plugin** cheaply because it built with plain `tsc` — the plugin is a Nest-CLI
+compiler transformer.
+
+**Change.** This template already builds with `nest build`, so the plugin is nearly free:
+add it to `nest-cli.json` (`classValidatorShim`, `introspectComments`), bootstrap Swagger
+gated to non-production (`/docs`, `/docs-json`), and add an `openapi:generate` script that
+dumps `openapi.json` for tooling. Adopting this at template stage kills the whole
+hand-maintained-endpoint-docs drift class.
+
+**Effort:** S here (M as a retrofit).
+
+#### 29. Pattern doc: webhook receivers
+
+For the first project that accepts signed webhooks (device/hub integrations, payment
+callbacks), document the pattern the wave-2 project had to converge on through five findings:
+
+- HMAC over the **raw request bytes** (`NestFactory.create(..., { rawBody: true })` +
+  `req.rawBody`) — never over `JSON.stringify(request.body)`; re-serialization is not what
+  the sender signed.
+- Timestamp freshness window **plus** a persisted nonce/idempotency key — a window alone
+  allows unlimited replays inside it.
+- Timing-safe comparison for signatures; never log the API key or signature (the wave-2
+  project logged both on every call).
+- Keep the documented window and the enforced window from drifting: derive both the
+  validator and its error message from one constant, and assert it in a test.
+
+**Effort:** S (doc only).
+
+#### 30. Pattern doc: schedulers & cron jobs
+
+For the first project that adds `@nestjs/schedule`, the four rules that each cost the
+wave-2 project a finding: per-item try/catch inside batch loops (one poisoned row otherwise aborts the
+whole batch — and with state-based queries, re-poisons every subsequent run); pin
+`{ timeZone }` on wall-clock crons (server-local time drifts with host TZ and DST);
+set-based bulk `UPDATE` over per-row select+save loops; idempotent writes so overlapping
+runs are safe.
+
+**Effort:** S (doc only).
+
+---
+
 ## Suggested order
 
 1. **P0 #1–#5** — a focused "build hygiene" pass (half a day); removes the papercuts every
    generated project would otherwise inherit.
-2. **P1 #6–#8** — Docker + CI + Node pinning; makes generated projects shippable and
+2. **Security baseline #15, #16, #18, #19 (+ the XS fixes #22, #27)** — one hardening pass
+   (~a day); after it the template is safe-by-default for its first real deployment
+   instead of relying on every generated project to remember auth, headers, throttling,
+   and rejection handling.
+3. **P1 #6–#8** — Docker + CI + Node pinning; makes generated projects shippable and
    reproducible out of the box.
-3. **P2/P3** — adopt per need; #13 (gotchas doc) is the highest-leverage of the rest because
-   it preserves the reasoning behind #1–#8.
+4. **The rest, per need** — #17/#29/#30 when the feature class first appears (uploads,
+   webhooks, cron); #20/#21 with the first real schema and test suite; #23–#26 with the
+   first real UI; #28 with the first real endpoints. #13 (gotchas doc) stays the
+   highest-leverage meta item — fold the wave-2 gotchas (Tailwind layering, ESM-only deps
+   in a CJS build, named-throttler overrides, origin trailing slashes) into it.
