@@ -88,6 +88,13 @@ Thumbs.db
 Desktop.ini
 
 # ======================
+# Claude Code
+# ======================
+# .claude/settings.json IS committed — it travels to every project generated from
+# this template. Only the machine-local overrides are excluded.
+.claude/settings.local.json
+
+# ======================
 # IDEs and Editors
 # ======================
 # VSCode
