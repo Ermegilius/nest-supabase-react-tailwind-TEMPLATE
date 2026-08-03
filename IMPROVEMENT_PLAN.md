@@ -4,7 +4,7 @@ Lessons distilled from real projects built on (or alongside) this template. Each
 records the problem that actually surfaced during a build, the concrete change for this
 template, and a rough effort estimate.
 
-Two waves so far:
+Three waves so far:
 
 - **Wave 1 (#1–#14)** — **url-checker** (a NestJS + React/Vite + Tailwind app): build & DX
   papercuts, missing infrastructure.
@@ -12,6 +12,10 @@ Two waves so far:
   (NestJS + TypeORM + React; kept anonymous, referred to below as **the wave-2 project**):
   a full security/robustness audit (60+ backend, 30 frontend findings) distilled down to
   what generalizes to this stack.
+- **Wave 3 (#31–#38)** — the same wave-2 project re-read on **2026-08-03**, months after the
+  audit, to see which recommendations it actually shipped. See
+  [Wave 3](#wave-3--what-the-wave-2-project-actually-shipped-re-checked-2026-08-03); it
+  corrects four earlier items and adds eight new ones.
 
 Priorities: **P0** = cheap build/DX papercuts we hit head-on · **P1** = missing
 infrastructure that proved its worth · **P2** = optional patterns · **P3** = docs/meta.
@@ -20,42 +24,57 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**0 done · 30 open · 30 total** (as of 2026-07-10). `✅` = done · `⬜` = open. Flip an
-item to `✅` here when it lands in the template. Ctrl-F the number to jump to the full
+**0 done · 38 open · 38 total** (as of 2026-08-03). `✅` = done · `⬜` = open. Flip an
+item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-| #   | Group             | Item                                                    | Status |
-| --- | ----------------- | ------------------------------------------------------- | ------ |
-| 1   | W1 · P0 Build/DX  | Flatten the backend `dist/` output                      | ⬜     |
-| 2   | W1 · P0 Build/DX  | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ⬜     |
-| 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`           | ⬜     |
-| 4   | W1 · P0 Build/DX  | Make `start:dev` watch reliable (incremental race)      | ⬜     |
-| 5   | W1 · P0 Build/DX  | Root Jest config for the monorepo                       | ⬜     |
-| 6   | W1 · P1 Infra     | Docker multi-stage images + compose                     | ⬜     |
-| 7   | W1 · P1 Infra     | GitHub Actions CI                                       | ⬜     |
-| 8   | W1 · P1 Infra     | Pin Node version, align `@types/node`                   | ⬜     |
-| 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                  | ⬜     |
-| 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`             | ⬜     |
-| 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                 | ⬜     |
-| 12  | W1 · P2 Patterns  | Pre-commit hooks (husky + lint-staged)                  | ⬜     |
-| 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                  | ⬜     |
-| 14  | W1 · P3 Docs      | README & docs index polish                              | ⬜     |
-| 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id` | ⬜     |
-| 16  | W2 · Security     | Security headers (helmet) + rate limiting               | ⬜     |
-| 17  | W2 · Security     | Uploads: magic-byte content sniffing before the bucket  | ⬜     |
-| 18  | W2 · Security     | `no-floating-promises` → error + process-level nets     | ⬜     |
-| 19  | W2 · Security     | Exception filter logs 5xx + stable `errorCode` channel  | ⬜     |
-| 20  | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy)      | ⬜     |
-| 21  | W2 · Data & tests | Test hygiene: no shared DB; guards tested first         | ⬜     |
-| 22  | W2 · Frontend     | Memoize context values; always-mounted providers        | ⬜     |
-| 23  | W2 · Frontend     | Error boundaries from day one                           | ⬜     |
-| 24  | W2 · Frontend     | Route-level code-splitting baseline                     | ⬜     |
-| 25  | W2 · Frontend     | Tailwind v4 cascade-layer convention                    | ⬜     |
-| 26  | W2 · Frontend     | Dialog a11y: focus containment                          | ⬜     |
-| 27  | W2 · Tooling/docs | Backend tsconfig strictness parity                      | ⬜     |
-| 28  | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin                 | ⬜     |
-| 29  | W2 · Tooling/docs | Pattern doc: webhook receivers                          | ⬜     |
-| 30  | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs                     | ⬜     |
+**Status means "shipped in the template", not "shipped somewhere".** The wave-3 re-read
+found that the wave-2 project has since implemented a large share of these items in *its own*
+codebase — that is evidence the advice is sound, and changes nothing about this template,
+where every item is still open. The `Field` column records that evidence: `▲` shipped there
+and validated the recommendation, `▽` deliberately not taken, `✗` still unfixed there too,
+blank = not re-checked.
+
+| # | Group | Item | Status | Field |
+| --- | --- | --- | --- | --- |
+| 1 | W1 · P0 Build/DX | Flatten the backend `dist/` output | ⬜ | ▲ |
+| 2 | W1 · P0 Build/DX | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ⬜ | ▲ |
+| 3 | W1 · P0 Build/DX | Pin the workspace TypeScript SDK in `.vscode` | ⬜ | ✗ |
+| 4 | W1 · P0 Build/DX | Make `start:dev` watch reliable (incremental race) | ⬜ | ▲ |
+| 5 | W1 · P0 Build/DX | Root Jest config for the monorepo | ⬜ | ▲ |
+| 6 | W1 · P1 Infra | Docker multi-stage images + compose | ⬜ | ▽ |
+| 7 | W1 · P1 Infra | GitHub Actions CI | ⬜ | ▲ |
+| 8 | W1 · P1 Infra | Pin Node version, align `@types/node` | ⬜ | ✗ |
+| 9 | W1 · P2 Patterns | Optional RTK Query data-layer baseline | ⬜ | ▽ |
+| 10 | W1 · P2 Patterns | Shared API-contract convention in `common/` | ⬜ | ▽ |
+| 11 | W1 · P2 Patterns | Accessibility & responsiveness baseline | ⬜ | ▲ |
+| 12 | W1 · P2 Patterns | Pre-commit hooks (husky + lint-staged) | ⬜ | ✗ |
+| 13 | W1 · P3 Docs | "Monorepo gotchas" doc | ⬜ | ▲ |
+| 14 | W1 · P3 Docs | README & docs index polish | ⬜ | ▲ |
+| 15 | W2 · Security | Backend auth: verify the Supabase JWT, drop `x-user-id` | ⬜ | ▲ |
+| 16 | W2 · Security | Security headers (helmet) + rate limiting | ⬜ | ▲ |
+| 17 | W2 · Security | Uploads: magic-byte content sniffing before the bucket | ⬜ | ▲ |
+| 18 | W2 · Security | `no-floating-promises` → error + process-level nets | ⬜ | ▲ |
+| 19 | W2 · Security | Exception filter logs 5xx + stable `errorCode` channel | ⬜ | ▲ |
+| 20 | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy) | ⬜ | ▲ |
+| 21 | W2 · Data & tests | Test hygiene: no shared DB; guards tested first | ⬜ | ✗ |
+| 22 | W2 · Frontend | Memoize context values; always-mounted providers | ⬜ | ▲ |
+| 23 | W2 · Frontend | Error boundaries from day one | ⬜ | ▲ |
+| 24 | W2 · Frontend | Route-level code-splitting baseline | ⬜ | ▲ |
+| 25 | W2 · Frontend | Tailwind v4 cascade-layer convention | ⬜ | ✗ |
+| 26 | W2 · Frontend | Dialog a11y: focus containment | ⬜ | ✗ |
+| 27 | W2 · Tooling/docs | Backend tsconfig strictness parity | ⬜ | ▲ |
+| 28 | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin | ⬜ | ✗ |
+| 29 | W2 · Tooling/docs | Pattern doc: webhook receivers | ⬜ | ▲ |
+| 30 | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs | ⬜ | ▲ |
+| 31 | W3 · P0 Build/DX | Copy non-TS assets in the build (`tsc` does not) | ⬜ | ▲ |
+| 32 | W3 · P0 Correct. | Gate schedulers off outside production | ⬜ | ▲ |
+| 33 | W3 · P0 Build/DX | A `type-check` script, and a `lint:ci` that runs it | ⬜ | ▲ |
+| 34 | W3 · P1 Infra | Secrets via a secrets manager, not committed `.env` files | ⬜ | ▲ |
+| 35 | W3 · P1 Infra | Deploy must install devDependencies to build | ⬜ | ▲ |
+| 36 | W3 · P2 Patterns | i18n baseline on both sides, with extraction tooling | ⬜ | ▲ |
+| 37 | W3 · P2 Patterns | Request-scoped context (ALS/CLS) for multi-tenant apps | ⬜ | ▲ |
+| 38 | W3 · P3 Docs | Lint the docs (`markdownlint`) | ⬜ | ▲ |
 
 ---
 
@@ -539,18 +558,164 @@ runs are safe.
 
 ---
 
+## Wave 3 — what the wave-2 project actually shipped (re-checked 2026-08-03)
+
+Months after the audit, the wave-2 project was re-read to separate advice that survived
+contact with production from advice that merely sounded right. **21 of the 30 items were
+implemented there**, several of them precisely as written, including both throttling gotchas
+and the ESM-in-CJS upload gotcha. That is the strongest signal this backlog has: the items
+below are not speculative.
+
+Equally useful is where it *didn't* follow the plan.
+
+### Corrections to earlier items
+
+**#6 (Docker) drops from P1 to P2.** The wave-2 project never containerised. It deploys to a
+VM behind a reverse proxy with a shell deploy script, and that has held through production.
+Docker was a url-checker need, not a stack need — offer it, do not default to it.
+
+**#9 (RTK Query) drops from P2 to "document both paths, ship neither".** The larger project
+uses plain `axios` plus an SSE client for streaming and carries **no state-management library
+at all**. One project adopted RTK Query, the bigger one deliberately did not. A baseline that
+half the field rejects belongs in a doc, not in the template's dependency list.
+
+**#10 (shared contract in `common/`) is conditional on the monorepo shape.** The wave-2
+project splits backend and frontend into **two separate repositories**, so there is no shared
+directory to put contracts in — types are duplicated across the repo boundary instead. Keep
+the `common/` convention for this template, but note in the doc that it evaporates the moment
+a project splits its repos, which is the shape a growing project tends toward.
+
+**#2 (modernize tsconfig) is half-validated.** The explicit `rootDir: "./src"` and dropping
+`baseUrl` both shipped and both work. The `nodenext` half did not — that project still
+compiles `commonjs` / `es2017`. Land the validated half first; treat `nodenext` as untested.
+
+### Items still unfixed there too
+
+Items #3, #8, #12, #21, #25, #26 and #28 remain open in the wave-2 project as well. Two are
+worth calling out because they show *how* these rot:
+
+- **#21 (tests on a shared DB) was not fixed — it was formalised.** `jest-e2e.config.ts` there
+  now carries a comment stating that E2E runs against the production database and that this is
+  "acceptable during beta phase with test-only data". A finding that acquires a justifying
+  comment stops being tracked. This is the strongest argument for fixing it at template stage:
+  a generated project inherits the safe default instead of negotiating with itself later.
+- **#28 (OpenAPI) is still blocked by the same cause the audit named.** That project builds
+  with plain `tsc`, so the swagger CLI plugin stays out of reach and the API is still described
+  by hand-written markdown. This template builds with `nest build`, so the window is open here
+  and only here — it closes for every generated project that later switches to `tsc`.
+
+### New items
+
+#### 31. Copy non-TS assets as an explicit build step
+
+**Problem.** `tsc` emits only compiled TypeScript. Any runtime asset living under `src/` —
+email templates, `.hbs`/`.json` fixtures, SQL files — is silently absent from `dist/`. The
+build is green, the app boots, and the feature fails the first time it reads the file, in
+production only.
+
+**Change.** A `copy:assets` step chained into `build` (the wave-2 project uses
+`fs.cpSync('src/email/templates','dist/email/templates',{recursive:true})`). Note it in the
+gotchas doc (#13) — this is invisible until the first non-code asset appears. **Effort:** XS.
+
+#### 32. Gate schedulers off outside production
+
+**Problem.** An E2E run loads the whole `AppModule`, which boots `ScheduleModule` and starts
+the cron jobs — against whatever database the test env points at. In the wave-2 project that
+meant a test run dispatching **real notifications to real users** (findings C7 / R8).
+
+**Change.** Register `ScheduleModule.forRoot()` conditionally behind a single predicate
+(`is-scheduler-enabled.ts` there, with its own unit spec) rather than unconditionally in the
+module list. Pairs with #30. **Effort:** XS. **This is the highest-severity new item.**
+
+#### 33. A `type-check` script, and a `lint:ci` that runs it
+
+**Problem.** This template has no way to type-check without building. `npm run lint` checks
+style, `npm run build` emits artifacts; nothing answers "does this compile?" cheaply, so CI
+either skips it or pays for a full build.
+
+**Change.** `"type-check": "tsc --noEmit"` in both workspaces and a
+`"lint:ci": "npm run lint && npm run type-check"` aggregate. **Effort:** XS.
+
+#### 34. Secrets via a secrets manager, not committed `.env` files
+
+**Problem.** This template's whole env story is root-level `.env.<NODE_ENV>` files that every
+developer holds a copy of, with no rotation story and nothing stopping one from being
+committed. The wave-2 project moved to **Infisical**, wrapping each script
+(`infisical run --env=dev -- <cmd>`) so no secret ever lands on disk.
+
+**Change.** Keep `.env` files as the zero-config default, but document the wrapper pattern and
+ship the `.infisical.json`-style config as an opt-in. The migration is mechanical *if the
+scripts are already the single entry point* — which is the part to get right early.
+**Effort:** S (docs + optional config).
+
+#### 35. The deploy must install devDependencies to build
+
+**Problem.** A production deploy that runs `npm ci --omit=dev` and *then* builds fails:
+`typescript` and every `@types/*` package are devDependencies. The wave-2 project shipped a
+fix for exactly this. Related trap it also documented: changes to a deploy script that the
+running deploy has already read take effect **one deploy late**.
+
+**Change.** In the Docker/CI recipe (#6/#7), build in a stage that has devDependencies and
+copy only `dist/` + production `node_modules` forward. Note the one-deploy-late trap in the
+deploy doc. **Effort:** XS.
+
+#### 36. i18n baseline on both sides, with extraction tooling
+
+**Problem.** The wave-2 project runs `i18next` on backend *and* frontend, with three separate
+localization guides and a nine-script `i18n:*` toolchain (`extract`, `sync`, `types`, `status`,
+`lint`). Retrofitting localization means touching every string in the app; none of that cost is
+visible at template stage.
+
+**Change.** Offer an optional i18n baseline: `i18next` + `react-i18next` wired on the
+frontend, the `i18next-cli` extract/sync/types scripts, and one doc on where translated
+content lives when it comes from the **database** rather than a JSON bundle — the case the
+wave-2 project needed a dedicated guide for. **Effort:** M, optional.
+
+#### 37. Request-scoped context (ALS/CLS) for multi-tenant apps
+
+**Problem.** Passing tenant/user context down through every service signature is the
+alternative, and it is the one that produces the cross-tenant bugs in #15 — one forgotten
+parameter and a query runs unscoped.
+
+**Change.** For projects that are multi-tenant from day one, document `nestjs-cls` (AsyncLocalStorage)
+as the carrier for request-scoped tenant identity, populated in the auth guard from #15 and read
+by the data layer. Not for single-tenant apps — it is real complexity. **Effort:** S (doc).
+
+#### 38. Lint the docs
+
+**Problem.** This backlog argues repeatedly that docs drift (#14, #28). The wave-2 project has
+~50 markdown docs across its two repos and added `markdownlint` with a `lint:docs` script and a
+`.markdownlint.json` to stop the rot mechanically.
+
+**Change.** `markdownlint-cli` + `.markdownlint.json` + a `lint:docs` script, wired into
+`lint:ci` from #33. Catches broken link fragments and dead relative links — the failure mode
+that makes a doc actively misleading. **Effort:** XS.
+
 ## Suggested order
 
-1. **P0 #1–#5** — a focused "build hygiene" pass (half a day); removes the papercuts every
-   generated project would otherwise inherit.
-2. **Security baseline #15, #16, #18, #19 (+ the XS fixes #22, #27)** — one hardening pass
-   (~a day); after it the template is safe-by-default for its first real deployment
-   instead of relying on every generated project to remember auth, headers, throttling,
-   and rejection handling.
-3. **P1 #6–#8** — Docker + CI + Node pinning; makes generated projects shippable and
-   reproducible out of the box.
-4. **The rest, per need** — #17/#29/#30 when the feature class first appears (uploads,
-   webhooks, cron); #20/#21 with the first real schema and test suite; #23–#26 with the
-   first real UI; #28 with the first real endpoints. #13 (gotchas doc) stays the
-   highest-leverage meta item — fold the wave-2 gotchas (Tailwind layering, ESM-only deps
-   in a CJS build, named-throttler overrides, origin trailing slashes) into it.
+Reordered after wave 3: the items the field validated come first, and the two that the field
+shows do **not** get fixed later (#21, #28) move up, because "we'll do it in the project" is
+now known to mean "never".
+
+1. **Build hygiene: #1, #2 (the validated half), #4, #5, #31, #33** — half a day. All six
+   shipped in the wave-2 project; #31 and #33 are new and XS. Removes the papercuts every
+   generated project inherits.
+2. **Security baseline: #15, #16, #18, #19, #32 (+ the XS fixes #22, #27)** — one hardening
+   pass (~a day). Every one of these is field-validated. #32 joins the pass because an
+   ungated scheduler is a *correctness* bug with a production blast radius, not a nicety.
+3. **The two that never get fixed downstream: #21 and #28.** Cheap here, and the wave-2
+   project is direct evidence that neither survives being deferred — one acquired a comment
+   justifying tests against the production DB, the other lost access to the swagger plugin by
+   switching build tooling. This template still builds with `nest build`; that window closes.
+4. **Infra: #7, #35, #8, #34** — CI first (validated), then the deploy-build fix that CI
+   needs, then Node pinning and the secrets-manager path. #6 (Docker) is no longer part of
+   this step — see the wave-3 corrections.
+5. **The rest, per need** — #17/#29/#30 when the feature class first appears (uploads,
+   webhooks, cron); #20 with the first real schema; #23–#26 with the first real UI;
+   #36/#37 only for projects that are localized / multi-tenant from day one.
+
+**#13 (gotchas doc) stays the highest-leverage meta item.** Fold in every gotcha this
+document has accumulated: Tailwind layering, ESM-only deps in a CJS build, named-throttler
+overrides, origin trailing slashes, `tsc` not copying assets (#31), devDependencies needed at
+build time and the one-deploy-late script trap (#35), and schedulers booting inside E2E (#32).
+Add #38 (`markdownlint`) so that doc's own links cannot rot.
