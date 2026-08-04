@@ -6,8 +6,12 @@ import type { Database } from '@common/supabase.types';
 @Injectable()
 export class SupabaseService implements OnModuleInit {
   private readonly logger = new Logger(SupabaseService.name);
-  private supabaseClient: SupabaseClient<Database>;
-  private supabaseAdmin: SupabaseClient<Database>;
+  // Definite-assignment assertions: both clients are created in onModuleInit, which Nest
+  // guarantees runs before any consumer can call getClient()/getAdminClient(). The compiler
+  // cannot see that lifecycle, so under `strict` it would otherwise demand a constructor
+  // initializer and force the config reads out of the lifecycle hook.
+  private supabaseClient!: SupabaseClient<Database>;
+  private supabaseAdmin!: SupabaseClient<Database>;
 
   constructor(private readonly configService: ConfigService) {}
 

@@ -5,7 +5,7 @@
     { "path": "./tsconfig.node.json" }
   ],
   "compilerOptions": {
-    "baseUrl": "./",
+    // No `baseUrl` — TypeScript 7 removed it. These `paths` resolve relative to this file.
     "paths": {
       "@common/*": ["../common/*"],
       "@src/*": ["./src/*"]

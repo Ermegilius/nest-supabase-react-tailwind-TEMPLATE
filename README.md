@@ -34,7 +34,7 @@ This repository serves as a boilerplate/template for building full-stack applica
 /Root
   /frontend          # React + Vite frontend
   /backend           # Nest.js backend
-  /common            # Shared TypeScript types (supabase.types.ts)
+  /common            # Shared TypeScript types (supabase.types.d.ts)
   .github            # GitHub configuration
   .env.development   # Root-level environment variables
 ```
@@ -140,6 +140,8 @@ Refer to `.env.example` for a complete list of environment variables.
 
 ### Common
 
-- **`common/supabase.types.ts`**: Shared Supabase types for frontend and backend.
+- **`common/supabase.types.d.ts`**: Shared Supabase types for frontend and backend. Must stay
+  declaration-only — a regular `.ts` here nests the backend build output. Regenerate with
+  `npm run generate:types`.
 
 ---

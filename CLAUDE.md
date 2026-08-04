@@ -37,23 +37,41 @@ Run from the repo root unless noted.
 
 `npm run test` at the root is the npm default stub and exits 1 by design.
 
+**`npx tsc -v` from the repo root reports 5.9.3, which is not the version your code compiles
+with.** Both workspaces declare TypeScript 6.x and get their own copy under
+`<workspace>/node_modules`; the 5.9.3 at the root is pulled in by `@nestjs/schematics` for its
+own use. Everything that matters — `nest build`, `ts-jest`, `typescript-eslint` — resolves from
+the workspace and gets 6.x. To check a real version, scope it:
+`npx --workspace backend tsc -v`.
+
 ## Landmines
 
-**`common/` ships two divergent copies of the Supabase types, and the one that loses is the
-one people edit.** `common/supabase.types.ts` and `common/supabase.types.d.ts` both exist and
-their contents differ (the `.d.ts` is a flattened, older emit). Both workspaces import
-`@common/supabase.types`; TypeScript resolves `.ts` before `.d.ts`, so the `.ts` always wins
-and the `.d.ts` is dead weight that greps find first. `npm run generate:types` writes only the
-`.ts`, so every regeneration widens the gap. Nothing errors at any point.
+**`common/` must contain no `.ts` file — only `supabase.types.d.ts`.** A regular `.ts` there is
+pulled into the backend's tsc program from outside `src`, which moves the computed root
+directory to the repo root and nests the whole emit (`dist/backend/src/main.js` instead of
+`dist/main.js`), silently breaking `start:prod`. This was the shipped state until 2026-08-03.
+`npm run generate:types` therefore generates a `.ts`, emits the declaration from it, and
+deletes it again — do not "simplify" that script back to a single redirect, and do not pipe the
+generator straight into a `.d.ts`: its `export const Constants = {…} as const` is a runtime
+value, and an object initializer in a declaration file is `TS1254`.
 
-**That stray `.ts` is also why the backend build output is nested, and three files encode the
-nesting independently.** `backend/tsconfig.json` includes `../common/**/*`, which pulls a
-compiled source from outside `src` into the program; tsc therefore computes the common source
-directory as the repo root and emits `dist/backend/main.js` instead of `dist/main.js`. Two
-other files are pinned to that shape: `backend/nest-cli.json` sets
-`entryFile: "backend/src/main"`, and `start:prod` in `backend/package.json` runs
-`node dist/backend/main`. Change any one of the three alone and production start fails with
-"Cannot find module" while dev keeps working.
+**Three files encode the backend output layout and they must move together:** `rootDir` in
+`backend/tsconfig.build.json` (not `tsconfig.json` — pinning it there would put `test/**/*`
+outside the root), `entryFile` in `backend/nest-cli.json`, and `start:prod` in
+`backend/package.json`. Change one alone and dev keeps working while production start fails
+with "Cannot find module".
+
+**`types` in `backend/tsconfig.json` is an explicit list, so a new `@types/*` package is
+invisible until it is added there.** It has to be explicit: the two workspaces pin different
+`@types/node` majors, so npm keeps a backend-local `node_modules/@types` that shadows the
+hoisted ones, and automatic discovery then misses `@types/jest` entirely under TypeScript 7.
+A `typeRoots` naming both directories does **not** fix it.
+
+**Pin TypeScript to the 6.x line — `latest` on npm is 7.x and this stack cannot build with
+it.** TypeScript 7 ships only the `tsc` binary, with no programmatic Compiler API; `nest build`
+fails with `tsBinary.getParsedCommandLineOfConfigFile is not a function`, and `ts-jest`
+declares `"typescript": ">=4.3 <7"`. The code itself is 7-clean, so this is purely a toolchain
+wait — see `IMPROVEMENT_PLAN.md` item #2.
 
 **The backend has no authentication of any kind.** There is no guard, no `canActivate`, no JWT
 verification anywhere in `backend/src` — the only occurrence of the word Authorization is the
@@ -98,12 +116,11 @@ workspace directory*". Both are correct only when the process starts inside `bac
 plain `.env` — the filename always carries the `NODE_ENV` suffix, and `cross-env` in the
 backend scripts is what sets it.
 
-**Backend and frontend do not compile under the same strictness, and the lax side is the
-server.** `frontend/tsconfig.app.json` runs full `strict` plus `noUnusedLocals` /
-`noUnusedParameters`; `backend/tsconfig.json` sets only `strictNullChecks` with
-`noImplicitAny: false`. In `backend/eslint.config.mjs`, `no-floating-promises` and the whole
-`no-unsafe-*` family are `warn`, so an unhandled promise rejection — which terminates the
-process on modern Node — ships past a green-looking lint.
+**The lint is weaker than the compiler here.** Both workspaces now compile under full `strict`
+with `noUnusedLocals` / `noUnusedParameters`, but in `backend/eslint.config.mjs`
+`no-floating-promises` and the whole `no-unsafe-*` family are still `warn` — so an unhandled
+promise rejection, which terminates the process on modern Node, ships past a green-looking
+lint. Plan item #18.
 
 **Tailwind v4: unlayered custom CSS beats every utility.** All utilities live in the
 `utilities` cascade layer, and unlayered author CSS wins over layered CSS regardless of
@@ -121,20 +138,27 @@ silently defeats `hidden`/`lg:flex` on the same element. Author custom classes i
 | README: "State Management: Redux Toolkit" | not installed; the line carries a TODO comment |
 | README: project structure lists `.github` | no `.github` directory exists — there is no CI |
 | README: backend has `src/common` | it does not; `backend/src` holds only `main.ts` and `modules/` |
-| `docs/environment_configuration_setup.md`: `start:prod` runs `node dist/main` | it runs `node dist/backend/main` — see the nesting landmine |
+| `docs/environment_configuration_setup.md`: `start:prod` runs `node dist/main` | correct since 2026-08-03 — it was wrong when written, and the code moved to meet it |
 | `.vscode/settings.json` sets `css.customData` to `.vscode/css-custom-data.json` | that file does not exist in the repo |
 
 ## Working conventions
 
 **Supabase schema is not reproducible from this repo.** There is no `supabase/` directory and
-no migrations. `common/supabase.types.ts` describes a single table, `test_table`, and both
+no migrations. `common/supabase.types.d.ts` describes a single table, `test_table`, and both
 `backend/src/modules/test-data/test-data.service.ts` and the health check in
 `SupabaseService` query it by that name — so a fresh Supabase project needs that table created
 by hand before the template runs green.
 
-**The `@common/*` alias is configured in four places** and all four must agree when it moves:
-`backend/tsconfig.json`, `frontend/tsconfig.app.json`, the `resolve.alias` block and the
-`tsconfigPaths` plugin in `frontend/vite.config.ts`.
+**The `@common/*` alias is declared in four files** and all four must agree when it moves:
+`backend/tsconfig.json`, `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, and the
+`resolve.alias` block in `frontend/vite.config.ts`. The `tsconfigPaths` plugin in that same
+Vite config is not a fifth declaration — it re-reads `tsconfig.app.json`.
+
+**Never add `incremental: true` back to `backend/tsconfig.json`.** It looks like a free speed
+win and it is not: `backend/nest-cli.json` sets `deleteOutDir: true`, so `dist/` is wiped
+before each build while the `.tsbuildinfo` survives — tsc then concludes nothing changed,
+emits no files, and exits 0. The symptom is a green build with an empty `dist/`, and it only
+appears on the *second* build, so it never shows up in a clean CI run. Observed on 2026-08-03.
 
 **Keep `IMPROVEMENT_PLAN.md` in sync when a landmine is actually fixed** — flip the item's
 status there and delete the corresponding entry from this file. A landmine documented here

@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
-    "module": "commonjs",
-    "moduleResolution": "node",
+    // nodenext, not commonjs/node: TypeScript 7 removed the `node` (node10) resolver
+    // outright. backend/package.json declares no `"type"`, so nodenext still resolves and
+    // emits CommonJS — extensionless relative imports keep working.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "esModuleInterop": true,
     "isolatedModules": true,
     "declaration": true,
@@ -13,25 +16,37 @@
     "sourceMap": true,
 
     "outDir": "./dist",
-    "baseUrl": "./",
+    // No `baseUrl` — TypeScript 7 removed it. These `paths` resolve relative to this file.
     "paths": {
       "@common/*": ["../common/*"],
       "@src/*": ["./src/*"]
     },
 
-    "incremental": true,
+    // Must be listed explicitly. Under TypeScript 7, automatic @types discovery does not pick
+    // up packages npm workspaces hoisted to the repo root (@types/jest lives there, while
+    // @types/node stays backend-local because the two workspaces pin different majors), and
+    // every spec file fails with "Cannot find name 'describe'". A `typeRoots` naming both
+    // directories was tried and did NOT fix it; this did, on 5.9.3 and 7.0.2 alike.
+    // Trade-off: automatic inclusion is now off, so a new @types package must be added here.
+    "types": ["node", "jest", "express"],
+
+    // Deliberately NOT `incremental`. nest-cli.json sets `deleteOutDir: true`, which wipes
+    // dist/ before each build; a surviving .tsbuildinfo then convinces tsc nothing changed,
+    // so it emits no files and still exits 0 — a green build with an empty dist/.
     "skipLibCheck": true,
-    "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": false,
-    "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false
+
+    // Parity with the frontend, and what TypeScript 7 turns on by default anyway.
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/**/*", "../common/**/*"],
-  "exclude": [
-    "../frontend",
-    "node_modules",
-    "dist",
-    "src/types/supabase.types.ts"
-  ]
+  // This config serves the editor and the type-aware ESLint pass, so it claims `test/**/*`
+  // too — the lint script globs it, and projectService rejects any file no tsconfig claims.
+  // `rootDir` deliberately lives in tsconfig.build.json instead: pinning it to ./src here
+  // would put these test files outside it (TS6059). `common/` contributes only a .d.ts,
+  // which is never emitted and so does not affect the output layout.
+  "include": ["src/**/*", "test/**/*", "../common/**/*"],
+  "exclude": ["../frontend", "node_modules", "dist"]
 }

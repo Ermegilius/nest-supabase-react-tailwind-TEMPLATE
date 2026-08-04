@@ -24,9 +24,13 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**0 done · 38 open · 38 total** (as of 2026-08-03). `✅` = done · `⬜` = open. Flip an
+**4 done · 34 open · 38 total** (as of 2026-08-03). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
+
+Landed so far: **#1, #2, #4, #27** — one build-hygiene pass. `start:prod` runs for the first
+time, `dist/` is flat, both workspaces compile under `strict`, and the template is on
+TypeScript 6.0.3.
 
 **Status means "shipped in the template", not "shipped somewhere".** The wave-3 re-read
 found that the wave-2 project has since implemented a large share of these items in *its own*
@@ -37,10 +41,10 @@ blank = not re-checked.
 
 | # | Group | Item | Status | Field |
 | --- | --- | --- | --- | --- |
-| 1 | W1 · P0 Build/DX | Flatten the backend `dist/` output | ⬜ | ▲ |
-| 2 | W1 · P0 Build/DX | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ⬜ | ▲ |
+| 1 | W1 · P0 Build/DX | Flatten the backend `dist/` output; fix `start:prod` | ✅ | ▲ |
+| 2 | W1 · P0 Build/DX | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ✅ | ▲ |
 | 3 | W1 · P0 Build/DX | Pin the workspace TypeScript SDK in `.vscode` | ⬜ | ✗ |
-| 4 | W1 · P0 Build/DX | Make `start:dev` watch reliable (incremental race) | ⬜ | ▲ |
+| 4 | W1 · P0 Build/DX | Make the build reliable (incremental race) | ✅ | ▲ |
 | 5 | W1 · P0 Build/DX | Root Jest config for the monorepo | ⬜ | ▲ |
 | 6 | W1 · P1 Infra | Docker multi-stage images + compose | ⬜ | ▽ |
 | 7 | W1 · P1 Infra | GitHub Actions CI | ⬜ | ▲ |
@@ -63,7 +67,7 @@ blank = not re-checked.
 | 24 | W2 · Frontend | Route-level code-splitting baseline | ⬜ | ▲ |
 | 25 | W2 · Frontend | Tailwind v4 cascade-layer convention | ⬜ | ✗ |
 | 26 | W2 · Frontend | Dialog a11y: focus containment | ⬜ | ✗ |
-| 27 | W2 · Tooling/docs | Backend tsconfig strictness parity | ⬜ | ▲ |
+| 27 | W2 · P0 prereq | Backend tsconfig strictness parity (gated #2) | ✅ | ▲ |
 | 28 | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin | ⬜ | ✗ |
 | 29 | W2 · Tooling/docs | Pattern doc: webhook receivers | ⬜ | ▲ |
 | 30 | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs | ⬜ | ▲ |
@@ -85,8 +89,14 @@ blank = not re-checked.
 **Problem.** When a regular `.ts` file lives in `common/` and the backend `tsconfig`
 includes `../common/**/*`, that file is pulled into the backend's tsc program. Because it
 sits outside `src`, TypeScript computes the "common source directory" as the parent, and
-the emit gets nested — that is exactly why `start:prod` here runs `node dist/backend/main`
-instead of `node dist/main`.
+the emit gets nested.
+
+**This is not cosmetic — `start:prod` is broken as shipped.** Verified by building on
+2026-08-03: the emit lands at **`dist/backend/src/main.js`** (plus `dist/common/`), one level
+deeper than this document previously claimed, while `start:prod` runs `node dist/backend/main`.
+That file does not exist, so production start fails with "Cannot find module". Dev is
+unaffected because `nest-cli.json` declares `entryFile: "backend/src/main"`, which does match —
+which is precisely why nobody notices.
 
 **Root cause in this repo.** `common/` ships **both** `supabase.types.d.ts` **and**
 `supabase.types.ts` (duplicates). The `.ts` is a compiled source outside `src` → nesting.
@@ -98,15 +108,67 @@ instead of `node dist/main`.
 - Generate types straight to a declaration file:
   `supabase gen types typescript --project-id <id> > common/supabase.types.d.ts`.
 - Set an explicit `"rootDir": "./src"` in `backend/tsconfig.json`.
+- **Move all three path declarations together**, or the fix swaps one broken start for
+  another: `rootDir` in `backend/tsconfig.json`, `entryFile` in `backend/nest-cli.json`
+  (back to `src/main`), and `start:prod` in `backend/package.json`.
 
-**Result.** Flat output (`dist/main.js`); `start:prod` simplifies to `node dist/main`.
-**Effort:** S.
+**Result.** Flat output (`dist/main.js`); `start:prod` becomes `node dist/main` and actually
+runs. **Effort:** S.
 
-### 2. Modernize `backend/tsconfig.json` (TS 7.0 deprecations)
+**Do this first.** It is also a hard prerequisite for #2 — under TypeScript 7 the
+`../common/**/*` include stops being a layout quirk and becomes a compile error (`TS6059`:
+file not under `rootDir`).
 
-**Problem.** The current config uses `moduleResolution: "node"` and `baseUrl`, both
-deprecated and slated for removal in TS 7.0; the editor (esp. a newer bundled TS) flags
-them and the implied `rootDir`.
+### 2. Modernize `backend/tsconfig.json` (TS 7 removals — no longer hypothetical)
+
+**Problem.** The current config uses `moduleResolution: "node"` and `baseUrl`. When this item
+was written both were merely *deprecated*. **TypeScript 7.0.2 is now `latest` on npm and has
+removed them outright.**
+
+The ladder is 5.9 → **6.0.3** → 7.x. TypeScript 6.x is a normal stable release (6.0.2 and
+6.0.3 are published); npm's `beta` dist-tag still points at the long-superseded `6.0.0-beta`,
+so reading dist-tags instead of the version list gives the false impression that no stable 6
+exists.
+
+Measured on 2026-08-03 by running TS 7.0.2 against this repo without modifying it:
+
+- `backend/tsconfig.json` → `TS5108: Option 'moduleResolution=node10' has been removed` and
+  `TS5102: Option 'baseUrl' has been removed`. These are fatal; the compiler refuses to start,
+  so nothing else is even reported until they are gone.
+- `frontend/tsconfig.app.json` → the same `TS5102` for its `baseUrl`.
+- **TS 7 turns `strict` on by default** (verified separately: a bare `tsc --noEmit` on
+  `class A { x: string }` errors with `TS2564`). This backend never sets `strict` — it sets
+  only `strictNullChecks` — so upgrading silently applies strictness the code was not written
+  for. `SupabaseService`'s two client fields fail `strictPropertyInitialization` immediately.
+  That makes **#27 a prerequisite of this item, not an optional companion.**
+- Once the config errors clear, `TS6059` surfaces for `common/supabase.types.ts` — see #1.
+
+**The good news:** no *source* errors beyond those. The application code is otherwise
+TS-7-clean — verified after this item landed: both workspaces typecheck under 7.0.2 with
+`exit 0`.
+
+### Status: done, and the template now runs TypeScript 6.0.3
+
+Landed 2026-08-03 together with #1 and #27. Build, lint and tests are green on 6.0.3.
+
+**TypeScript 7 is blocked by the ecosystem, not by this code.** Installing 7.0.2 for real
+produced:
+
+- `nest build` → `tsBinary.getParsedCommandLineOfConfigFile is not a function`. TypeScript 7
+  ships only the `tsc` executable; the programmatic Compiler API (`createProgram`,
+  `getParsedCommandLineOfConfigFile`, …) does not exist in the Go rewrite, and the Nest CLI
+  depends on it. Tracked upstream as
+  [nestjs/nest-cli#3479](https://github.com/nestjs/nest-cli/issues/3479).
+- `ts-jest` 29.4.12 (latest) declares `"typescript": ">=4.3 <7"` — an explicit exclusion.
+
+Microsoft targets **TypeScript 7.1** for the return of the programmatic API. Until it lands,
+the vendor-recommended shape is staged adoption, which is what this template now follows:
+**6.x is the source of truth for emit and tooling**, and 7 can run *beside* it as a fast,
+non-blocking type checker via `@typescript/native-preview` (binary `tsgo`, so it does not
+collide with `tsc`). Revisit the upgrade when 7.1 ships and the two packages above clear.
+
+**Do not chase `latest` here.** The npm `latest` tag points at 7.0.2, which this stack cannot
+build with — the correct pin is the 6.x line.
 
 **Change.**
 
@@ -123,6 +185,10 @@ them and the implied `rootDir`.
   },
 }
 ```
+
+Also drop `baseUrl` from `frontend/tsconfig.app.json` — its `paths` already resolve relative
+to the tsconfig, and Vite resolves the same aliases independently via `resolve.alias` and
+`vite-tsconfig-paths` in `frontend/vite.config.ts`, so nothing downstream changes.
 
 Use the `node:` protocol for built-ins (`import { randomUUID } from 'node:crypto'`).
 **Effort:** S.
@@ -146,14 +212,21 @@ CSS-lint options — it does **not** pin the SDK.
 Note: in a multi-root window the status-bar TS/Jest stats mix projects — prefer opening a
 generated project as its own folder. **Effort:** XS.
 
-### 4. Make `start:dev` watch reliable
+### 4. Make the build reliable (the incremental race) — ✅ done 2026-08-03
 
-**Problem.** `nest start --watch` + `deleteOutDir: true` + `incremental: true` race: the
-output dir is wiped, but a stale `.tsbuildinfo` makes tsc think nothing changed, so it
-emits nothing and the run crashes with `Cannot find module .../dist/main`.
+**Problem.** `deleteOutDir: true` + `incremental: true` race: the output dir is wiped, but a
+stale `.tsbuildinfo` makes tsc think nothing changed, so it emits nothing.
 
-**Change.** Drop `incremental` from `tsconfig` (or remove `deleteOutDir` from
-`nest-cli.json`); `.tsbuildinfo` is already gitignored. Optionally run dev from source with
+**Worse than this entry claimed, and hit live while landing #1/#2/#27.** The failure is not
+limited to `--watch`, and it does not crash — **`nest build` exits 0 and leaves `dist/` empty.**
+It only appears from the *second* build onward, because the first has no `.tsbuildinfo` yet, so
+a clean CI checkout never reproduces it. The stale file is `backend/tsconfig.build.tsbuildinfo`
+(named after `tsconfig.build.json`, not `tsconfig.json`) — deleting the obvious
+`tsconfig.tsbuildinfo` does nothing.
+
+**Change (landed).** Dropped `incremental` from `backend/tsconfig.json`, with a comment there
+saying why it must not come back. Verified with three consecutive builds, each emitting
+`dist/main.js`. Still optional: run dev from source with
 `ts-node-dev --respawn --transpile-only src/main.ts`. **Effort:** XS.
 
 ### 5. Add a root Jest config for the monorepo
@@ -510,6 +583,14 @@ time).
 overrides), plus `noUnusedLocals` + `noUnusedParameters`. Do it while the template is
 tiny — retrofitting strictness onto a grown codebase is a project.
 
+**Reclassified from P3 to a prerequisite of #2 (2026-08-03).** TypeScript 7 makes `strict`
+the default, so this stops being a quality choice and becomes something the upgrade does
+*to* the code whether or not it is ready. Doing it deliberately on 5.9 — where each newly
+strict error can be fixed in isolation — is far cheaper than discovering the same errors
+mixed in with the config removals of #2. Known first casualty: `SupabaseService`'s
+`supabaseClient` / `supabaseAdmin` fields, which are assigned in `onModuleInit` rather than
+the constructor and so fail `strictPropertyInitialization`.
+
 **Effort:** S.
 
 #### 28. OpenAPI from day one (`@nestjs/swagger` + the CLI plugin)
@@ -697,9 +778,14 @@ Reordered after wave 3: the items the field validated come first, and the two th
 shows do **not** get fixed later (#21, #28) move up, because "we'll do it in the project" is
 now known to mean "never".
 
-1. **Build hygiene: #1, #2 (the validated half), #4, #5, #31, #33** — half a day. All six
-   shipped in the wave-2 project; #31 and #33 are new and XS. Removes the papercuts every
-   generated project inherits.
+1. **Build hygiene, in this exact order: #1 → #27 → #2, then #4, #5, #31, #33** — half a day.
+   The first three are one dependency chain, established by measurement on 2026-08-03 rather
+   than preference: #1 removes the stray `common/*.ts` that TS 7 rejects outright (`TS6059`),
+   #27 turns on the strictness TS 7 would otherwise impose all at once, and only then does #2
+   drop the options TS 7 has removed. Run in any other order and the three failure classes
+   arrive interleaved. **Done on 2026-08-03** — `start:prod` works for the first time (#1) and
+   the template runs TypeScript 6.0.3. TypeScript 7 stays out until `@nestjs/cli` and `ts-jest`
+   support it; see #2. Remaining in this step: #4, #5, #31, #33.
 2. **Security baseline: #15, #16, #18, #19, #32 (+ the XS fixes #22, #27)** — one hardening
    pass (~a day). Every one of these is field-validated. #32 joins the pass because an
    ungated scheduler is a *correctness* bug with a production blast radius, not a nicety.

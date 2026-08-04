@@ -14,7 +14,7 @@ console.log(
 );
 console.log(
   "Supabase types exists:",
-  fs.existsSync(path.resolve(__dirname, "../common/supabase.types.ts")),
+  fs.existsSync(path.resolve(__dirname, "../common/supabase.types.d.ts")),
 );
 
 export default defineConfig(({ mode }) => {

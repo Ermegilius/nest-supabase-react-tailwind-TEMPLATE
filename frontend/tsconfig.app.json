@@ -24,8 +24,8 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
 
-    /* Path Resolution */
-    "baseUrl": "./",
+    /* Path Resolution — no `baseUrl`, removed in TypeScript 7. These resolve relative to
+       this file; Vite resolves the same aliases independently in vite.config.ts. */
     "paths": {
       "@common/*": ["../common/*"],
       "@src/*": ["./src/*"]
