@@ -2,6 +2,32 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './modules/app/app.module';
 import { ConfigService } from '@nestjs/config';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
+
+const bootstrapLogger = new Logger('Bootstrap');
+
+// The try/catch in bootstrap() only covers startup. These cover the rest of the process
+// lifetime, which is where fire-and-forget rejections actually happen.
+//
+// Logged, not fatal: an unhandled rejection terminates the process by default on Node >= 15,
+// so one failed background dispatch would take the whole server down.
+process.on('unhandledRejection', (reason) => {
+  bootstrapLogger.error(
+    'Unhandled promise rejection',
+    reason instanceof Error ? reason.stack : String(reason),
+  );
+});
+
+// Fatal on purpose: an uncaught synchronous exception can leave the process in an undefined
+// state, so exit and let the process manager start a clean one. This preserves Node's
+// fail-fast default while making sure the reason is recorded first.
+process.on('uncaughtException', (err) => {
+  bootstrapLogger.error(
+    'Uncaught exception',
+    err instanceof Error ? err.stack : String(err),
+  );
+  process.exit(1);
+});
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -18,10 +44,23 @@ async function bootstrap() {
     const allowedOriginsStr =
       configService.getOrThrow<string>('ALLOWED_ORIGINS');
 
-    // Parse origins - handle both comma-separated and single origin
+    // Security headers. CSP and Cross-Origin-Resource-Policy are off: this is a JSON API
+    // consumed cross-origin by the SPA, where neither adds protection and both can break
+    // that consumption. The valuable ones stay on — notably X-Content-Type-Options: nosniff.
+    app.use(
+      helmet({
+        contentSecurityPolicy: false,
+        crossOriginResourcePolicy: false,
+      }),
+    );
+
+    // Parse origins - handle both comma-separated and single origin.
+    // The trailing-slash strip is load-bearing: a browser's `Origin` header never has one,
+    // so `https://app.example.com/` in env would silently match nothing and every CORS
+    // request would fail with no clue as to why.
     const origins = allowedOriginsStr
       .split(',')
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter((origin) => origin.length > 0);
 
     // Enable CORS for frontend

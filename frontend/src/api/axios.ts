@@ -7,18 +7,38 @@ let cachedToken: string | null = null;
 /**
  * Get auth token with caching and auto-refresh
  */
+/**
+ * Reads the `exp` claim without throwing.
+ *
+ * This decode is a local optimisation only — it decides whether to refresh early, and never
+ * grants anything; the backend verifies the signature. Returning null on a malformed token
+ * makes the caller treat it as expired, which is the safe direction. Previously this was an
+ * unguarded `JSON.parse(atob(...))` inside the request interceptor, so one truncated cached
+ * token made *every* API call throw, far from the cause.
+ */
+function readExpiry(token: string): number | null {
+  try {
+    const [, payloadBase64] = token.split(".");
+    if (!payloadBase64) return null;
+    const payload: unknown = JSON.parse(atob(payloadBase64));
+    const exp = (payload as { exp?: unknown })?.exp;
+    return typeof exp === "number" ? exp : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAuthToken(): Promise<string | null> {
   if (cachedToken) {
-    // Decode JWT to check expiration
-    const [, payloadBase64] = cachedToken.split(".");
-    const payload = JSON.parse(atob(payloadBase64));
+    const exp = readExpiry(cachedToken);
     const now = Math.floor(Date.now() / 1000);
 
-    // Refresh if token expires in 60 seconds
-    if (payload.exp && payload.exp <= now + 60) {
+    // Refresh if the token expires within 60 seconds — or if it could not be read at all.
+    if (exp === null || exp <= now + 60) {
       const { data, error } = await supabase.auth.refreshSession();
       if (error) {
         console.error("Failed to refresh session:", error);
+        cachedToken = null;
         return null;
       }
       cachedToken = data.session?.access_token || null;
@@ -52,16 +72,13 @@ export const api = axios.create({
 // Request interceptor - add auth token
 api.interceptors.request.use(
   async (config) => {
-    // Add auth token to all requests
+    // The token is the ONLY identity the backend accepts. Do not add an `x-user-id` header
+    // (or any other client-supplied identifier) back: whatever reads it would be trusting a
+    // value any HTTP client can set, which is an impersonation hole the moment a handler
+    // uses it for ownership. The backend derives the caller from the verified token.
     const token = await getAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    // Add user ID from localStorage if available
-    const userId = localStorage.getItem("userId");
-    if (userId) {
-      config.headers["x-user-id"] = userId;
     }
 
     return config;
@@ -83,7 +100,12 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Handle 401 Unauthorized - refresh token and retry
+    // Branch on the backend's stable `errorCode`, never on `message`. Message text is
+    // human-facing and changes with any rewording or translation; errorCode is a contract.
+    // See AllExceptionsFilter on the backend for the codes it emits.
+    const errorCode: string | undefined = error.response?.data?.errorCode;
+
+    // Handle 401 Unauthorized - refresh token and retry once
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
@@ -94,16 +116,21 @@ api.interceptors.response.use(
           clearCachedAuthToken();
           return api(originalRequest);
         }
+        // Refresh returned cleanly but did not renew the session: it is genuinely over.
+        // Send a reason so the login page can say so — a silent logout reads as a bug.
+        clearCachedAuthToken();
+        window.location.href = "/login?reason=session-expired";
       } catch (refreshError) {
         console.error("Session refresh failed:", refreshError);
-        // Redirect to login
-        window.location.href = "/";
+        clearCachedAuthToken();
+        window.location.href = "/login?reason=session-expired";
       }
     }
 
-    // Log error details
+    // Log error details. Never log the token itself.
     console.error("API Error:", {
       status: error.response?.status,
+      errorCode,
       message: error.response?.data?.message || error.message,
       url: error.config?.url,
     });

@@ -76,27 +76,23 @@ fails with `tsBinary.getParsedCommandLineOfConfigFile is not a function`, and `t
 declares `"typescript": ">=4.3 <7"`. The code itself is 7-clean, so this is purely a toolchain
 wait — see `IMPROVEMENT_PLAN.md` item #2.
 
-**The backend has no authentication of any kind.** There is no guard, no `canActivate`, no JWT
-verification anywhere in `backend/src` — the only occurrence of the word Authorization is the
-CORS `allowedHeaders` list in `backend/src/main.ts`. Every route is open to anyone who can
-reach the port. Do not assume a route is protected because the frontend hides it.
+**Routes are authenticated by default — `@Public()` is the only way out, and every use of it
+needs a reason.** `SupabaseAuthGuard` is registered globally in
+`backend/src/modules/app/app.module.ts`. Adding a controller without thinking about auth
+yields a *protected* route, which is the safe direction; the inverse ships open endpoints.
+Today exactly one route is public: the root liveness handler.
 
-**`frontend/src/api/axios.ts` sends the caller's identity as a client-controlled header.** The
-request interceptor reads `userId` from `localStorage` and attaches it as `x-user-id`. Nothing
-on the backend reads it today, which is the only reason this is not currently an
-impersonation hole — the moment a handler trusts that header, any HTTP client can be any user.
-Derive identity from a verified token, never from this header.
+**Identity comes from `@CurrentUser()` and nothing else.** Never read a caller's id from a
+header, a body field or a query parameter — those are client-controlled, and binding a
+resource to one is an impersonation hole. The frontend deliberately sends no `x-user-id`
+header; do not add one back.
 
-**`SupabaseService.getClient()` does not do what its docstring says.** In
-`backend/src/modules/supabase/supabase.service.ts` it is documented as "respects RLS policies /
-use this for user-scoped operations", but it is built from the publishable key with no
-per-request `Authorization` header, so RLS evaluates it as the **anonymous** role, not as the
-calling user. Queries silently return the anon-visible rows rather than the caller's.
-
-**`getAuthToken()` parses a JWT with no error handling, inside the request interceptor.**
-`frontend/src/api/axios.ts` does `JSON.parse(atob(payloadBase64))` on the cached token. One
-malformed or truncated cached token makes every outgoing API call throw, and the failure
-surfaces far from its cause.
+**Pick the right Supabase client — the names now mean what they say.** In
+`backend/src/modules/supabase/supabase.service.ts`: `getAnonClient()` is the publishable-key
+client and RLS evaluates it as the **anon** role; `getClientForUser(token)` acts as the caller
+so `auth.uid()` resolves; `getAdminClient()` bypasses RLS entirely. The middle one is what
+user-scoped reads need. (`getClient()` no longer exists — it was the anon client documented as
+"respects RLS", which silently returned the wrong rows.)
 
 **The post-login OAuth redirect points at a route that does not exist.**
 `frontend/src/context/AuthProvider.tsx` sets `redirectTo: ${window.location.origin}/test-data`,
@@ -110,6 +106,10 @@ not exist.** The service declares get-by-id, create, update and delete;
 `backend/src/modules/test-data/test-data.controller.ts` implements only `@Get()`. The other
 four 404 at runtime.
 
+**Rate-limit tiers are named (`short` / `medium` / `long`).** A per-route
+`@Throttle({ default: … })` therefore overrides *nothing* and the route silently keeps the
+global limits — override a tier by its name.
+
 **Env files live at the repo root and are found by a CWD-relative path, from both sides.**
 `backend/src/modules/app/app.module.ts` loads `../.env.${NODE_ENV}` and
 `frontend/vite.config.ts` sets `envDir: "../"` — each resolves "one level up from *its own
@@ -119,11 +119,11 @@ workspace directory*". Both are correct only when the process starts inside `bac
 plain `.env` — the filename always carries the `NODE_ENV` suffix, and `cross-env` in the
 backend scripts is what sets it.
 
-**The lint is weaker than the compiler here.** Both workspaces now compile under full `strict`
-with `noUnusedLocals` / `noUnusedParameters`, but in `backend/eslint.config.mjs`
-`no-floating-promises` and the whole `no-unsafe-*` family are still `warn` — so an unhandled
-promise rejection, which terminates the process on modern Node, ships past a green-looking
-lint. Plan item #18.
+**A global exception filter suppresses Nest's own exception logging.**
+`backend/src/common/filters/all-exceptions.filter.ts` therefore logs 5xx itself, with the
+stack. If you replace or extend it, keep that logging — without it, production 500s produce a
+tidy client response and no trace anywhere. Clients branch on the stable `errorCode` field it
+emits, never on `message`.
 
 **Tailwind v4: unlayered custom CSS beats every utility.** All utilities live in the
 `utilities` cascade layer, and unlayered author CSS wins over layered CSS regardless of

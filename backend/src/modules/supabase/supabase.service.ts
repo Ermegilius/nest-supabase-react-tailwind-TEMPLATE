@@ -6,12 +6,15 @@ import type { Database } from '@common/supabase.types';
 @Injectable()
 export class SupabaseService implements OnModuleInit {
   private readonly logger = new Logger(SupabaseService.name);
-  // Definite-assignment assertions: both clients are created in onModuleInit, which Nest
-  // guarantees runs before any consumer can call getClient()/getAdminClient(). The compiler
-  // cannot see that lifecycle, so under `strict` it would otherwise demand a constructor
-  // initializer and force the config reads out of the lifecycle hook.
+  // Definite-assignment assertions: these are created in onModuleInit, which Nest guarantees
+  // runs before any consumer can reach the getters. The compiler cannot see that lifecycle,
+  // so under `strict` it would otherwise demand a constructor initializer and force the
+  // config reads out of the lifecycle hook.
   private supabaseClient!: SupabaseClient<Database>;
   private supabaseAdmin!: SupabaseClient<Database>;
+  // Retained so getClientForUser() can build a per-request client without re-reading config.
+  private supabaseUrl!: string;
+  private publishableKey!: string;
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -24,7 +27,10 @@ export class SupabaseService implements OnModuleInit {
       'SUPABASE_SECRET_KEY_DEFAULT',
     );
 
-    // Client for user-scoped operations (respects RLS policies)
+    this.supabaseUrl = supabaseUrl;
+    this.publishableKey = publishableKey;
+
+    // Anonymous client — RLS evaluates it as the anon role, not as any caller.
     this.supabaseClient = createClient<Database>(supabaseUrl, publishableKey, {
       auth: {
         persistSession: false,
@@ -45,11 +51,30 @@ export class SupabaseService implements OnModuleInit {
   }
 
   /**
-   * Get the standard Supabase client (respects RLS policies)
-   * Use this for user-scoped operations
+   * The anonymous client: publishable key, no user credential.
+   *
+   * RLS evaluates this as the **anon** role — NOT as the calling user. Use it only for
+   * genuinely public data. For anything user-scoped use {@link getClientForUser}; this
+   * method used to be called `getClient()` and documented as "respects RLS / use for
+   * user-scoped operations", which silently returned anon-visible rows instead of the
+   * caller's.
    */
-  getClient(): SupabaseClient<Database> {
+  getAnonClient(): SupabaseClient<Database> {
     return this.supabaseClient;
+  }
+
+  /**
+   * A client that acts **as the calling user**, so RLS policies evaluate against their id.
+   *
+   * Pass the token from `@CurrentUser()`; a new lightweight client is created per request
+   * because the Authorization header is baked in at construction time. This is the only way
+   * `auth.uid()` in a policy resolves to the caller.
+   */
+  getClientForUser(accessToken: string): SupabaseClient<Database> {
+    return createClient<Database>(this.supabaseUrl, this.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
   }
 
   /**

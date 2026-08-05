@@ -7,10 +7,16 @@ export class TestDataService {
   private readonly logger = new Logger(TestDataService.name);
   constructor(private readonly supabaseService: SupabaseService) {}
 
-  async getTestData() {
+  /**
+   * Reads as the calling user, so RLS policies on `test_table` evaluate against their id.
+   *
+   * The token is passed in from the controller via `@CurrentUser()` rather than read from
+   * anywhere ambient — identity travels explicitly from the guard that verified it.
+   */
+  async getTestData(accessToken: string) {
     this.logger.log('Fetching test data from Supabase...');
 
-    const supabase = this.supabaseService.getClient();
+    const supabase = this.supabaseService.getClientForUser(accessToken);
 
     const { data, error } = await supabase.from('test_table').select('*');
 

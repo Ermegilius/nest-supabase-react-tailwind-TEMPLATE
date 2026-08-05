@@ -40,7 +40,13 @@ export default tseslint.config(
     rules: {
       // TypeScript
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'warn',
+
+      // Errors, not warnings: an un-awaited rejection terminates the Node process, and
+      // `warn` severity is invisible to CI unless every script also passes
+      // --max-warnings 0. Give an intentional fire-and-forget an explicit .catch()
+      // rather than silencing the rule.
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       '@typescript-eslint/no-unsafe-assignment': 'warn',
       '@typescript-eslint/no-unsafe-member-access': 'warn',

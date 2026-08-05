@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { TestDataModule } from '../test-data/test-data.module';
+import { AllExceptionsFilter } from '../../common/filters/all-exceptions.filter';
+import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import * as Joi from 'joi';
 
 @Module({
@@ -45,10 +49,29 @@ import * as Joi from 'joi';
         abortEarly: false, // Show all validation errors at once
       },
     }),
+    // Tiers are NAMED. A per-route override must target a name — `@Throttle({ default: … })`
+    // matches nothing here and silently leaves the global limits in place.
+    ThrottlerModule.forRoot({
+      throttlers: [
+        { name: 'short', ttl: 1000, limit: 10 },
+        { name: 'medium', ttl: 10_000, limit: 50 },
+        { name: 'long', ttl: 60_000, limit: 300 },
+      ],
+    }),
     SupabaseModule,
     TestDataModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Order matters: the throttler runs first so an unauthenticated flood is rejected
+    // before it can cost a token-verification round trip to Supabase.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: SupabaseAuthGuard },
+    // Registered here rather than via app.useGlobalFilters() in main.ts so it participates
+    // in DI. A global filter suppresses Nest's default exception logging — this one logs
+    // 5xx itself; see the filter for why that is not optional.
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}
