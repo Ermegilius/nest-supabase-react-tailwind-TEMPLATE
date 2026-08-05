@@ -16,6 +16,8 @@ Four waves so far:
   audit, to see which recommendations it actually shipped. See
   [Wave 3](#wave-3--what-the-wave-2-project-actually-shipped-re-checked-2026-08-03); it
   corrects four earlier items and adds eight new ones.
+- **Wave 4 (#39–)** — gaps found while _implementing_ this backlog rather than by auditing
+  another project. See [Wave 4](#wave-4--found-while-implementing-the-backlog).
 
 Priorities: **P0** = cheap build/DX papercuts we hit head-on · **P1** = missing
 infrastructure that proved its worth · **P2** = optional patterns · **P3** = docs/meta.
