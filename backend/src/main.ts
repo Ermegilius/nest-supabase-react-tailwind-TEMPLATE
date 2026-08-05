@@ -3,6 +3,7 @@ import { AppModule } from './modules/app/app.module';
 import { ConfigService } from '@nestjs/config';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import { setupSwagger } from './common/swagger';
 
 const bootstrapLogger = new Logger('Bootstrap');
 
@@ -86,12 +87,18 @@ async function bootstrap() {
     // Set global API prefix
     app.setGlobalPrefix('api');
 
+    // After setGlobalPrefix, so documented paths match the ones actually served.
+    const docsMounted = setupSwagger(app, nodeEnv);
+
     // Start server
     await app.listen(port);
 
     logger.log(`🚀 Application is running on: http://localhost:${port}/api`);
     logger.log(`📦 Environment: ${nodeEnv}`);
     logger.log(`🌐 CORS enabled for: ${origins.join(', ')}`);
+    if (docsMounted) {
+      logger.log(`📖 API docs: http://localhost:${port}/api/docs`);
+    }
   } catch (error) {
     logger.error(`❌ Failed to start application:`, error);
     process.exit(1);

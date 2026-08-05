@@ -88,6 +88,14 @@ Thumbs.db
 Desktop.ini
 
 # ======================
+# Generated API schema
+# ======================
+# Regenerate with `npm run openapi:generate`. Deliberately NOT committed: a stale schema in
+# the repo is exactly the drifting-API-docs failure that adopting OpenAPI was meant to end.
+# Generate it in CI or on demand for client codegen and contract diffing.
+backend/openapi.json
+
+# ======================
 # Claude Code
 # ======================
 # .claude/settings.json IS committed — it travels to every project generated from

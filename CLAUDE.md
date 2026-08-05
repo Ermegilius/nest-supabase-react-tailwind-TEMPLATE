@@ -34,6 +34,8 @@ Run from the repo root unless noted.
 | `npm run lint:ci` — what CI runs: lint + type-check, both workspaces | assuming `npm run lint` alone gates anything; several backend rules are `warn`, and only `--max-warnings 0` makes those fail |
 | `npm run lint:fix` to auto-fix | expecting `npm run lint` to fix anything — it is check-only on purpose, so CI cannot repair a problem and call it success |
 | `npm test` or `npx jest` from the root — `jest.config.js` delegates to the backend | — |
+| `npm run test:backend:e2e` | pointing `.env.test` at a shared database — `backend/test/global-setup.ts` refuses any non-local Supabase host |
+| `npm run openapi:generate` → `backend/openapi.json` (gitignored) | committing that file — a stale schema is the drift this was adopted to prevent |
 | `npm run generate:types` after editing the `--project-id` placeholder | running it as-shipped — the script contains a literal `<your-project-id>` |
 
 CI (`.github/workflows/ci.yml`) runs `npm ci` → `lint:ci` → `test` → `build`, takes its Node
@@ -109,6 +111,15 @@ four 404 at runtime.
 **Rate-limit tiers are named (`short` / `medium` / `long`).** A per-route
 `@Throttle({ default: … })` therefore overrides *nothing* and the route silently keeps the
 global limits — override a tier by its name.
+
+**OpenAPI depends on building with `nest build`.** The schema is inferred by the
+`@nestjs/swagger` CLI plugin declared in `backend/nest-cli.json`, which is a Nest-CLI compiler
+transformer. Switch the backend to plain `tsc` and the plugin stops running: the build stays
+green and the generated schema quietly loses its inferred types and validation constraints.
+
+**Jest sets `NODE_ENV=test` on its own when it is unset**, so a bare `jest` run does *not*
+fall through to `.env.development` as the envFilePath expression suggests. Verified
+2026-08-05 — worth knowing before "fixing" a bug that is not there.
 
 **Env files live at the repo root and are found by a CWD-relative path, from both sides.**
 `backend/src/modules/app/app.module.ts` loads `../.env.${NODE_ENV}` and

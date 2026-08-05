@@ -24,11 +24,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**11 done · 27 open · 38 total** (as of 2026-08-05). `✅` = done · `⬜` = open. Flip an
+**13 done · 25 open · 38 total** (as of 2026-08-05). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in three passes:
+Landed so far, in four passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -38,6 +38,9 @@ Landed so far, in three passes:
 - **Security baseline — #15, #16, #18, #19.** The API is authenticated by default, rate
   limited and helmeted; 5xx are logged with a stack behind a stable `errorCode` channel; a
   floating promise now fails the lint instead of the process.
+- **The two that never get fixed downstream — #21, #28.** The E2E suite refuses any non-local
+  database, and the API describes itself via the swagger CLI plugin while the build tooling
+  still permits it.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -73,14 +76,14 @@ too, blank = not re-checked.
 | 18  | W2 · Security     | `no-floating-promises` → error + process-level nets       | ✅     | ▲     |
 | 19  | W2 · Security     | Exception filter logs 5xx + stable `errorCode` channel    | ✅     | ▲     |
 | 20  | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy)        | ⬜     | ▲     |
-| 21  | W2 · Data & tests | Test hygiene: no shared DB; guards tested first           | ⬜     | ✗     |
+| 21 | W2 · Data & tests | Test hygiene: no shared DB; guards tested first | ✅ | ✗ |
 | 22  | W2 · Frontend     | Memoize context values; always-mounted providers          | ⬜     | ▲     |
 | 23  | W2 · Frontend     | Error boundaries from day one                             | ⬜     | ▲     |
 | 24  | W2 · Frontend     | Route-level code-splitting baseline                       | ⬜     | ▲     |
 | 25  | W2 · Frontend     | Tailwind v4 cascade-layer convention                      | ⬜     | ✗     |
 | 26  | W2 · Frontend     | Dialog a11y: focus containment                            | ⬜     | ✗     |
 | 27  | W2 · P0 prereq    | Backend tsconfig strictness parity (gated #2)             | ✅     | ▲     |
-| 28  | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin                   | ⬜     | ✗     |
+| 28 | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin | ✅ | ✗ |
 | 29  | W2 · Tooling/docs | Pattern doc: webhook receivers                            | ⬜     | ▲     |
 | 30  | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs                       | ⬜     | ▲     |
 | 31  | W3 · P0 Build/DX  | Copy non-TS assets in the build (`tsc` does not)          | ⬜     | ▲     |
@@ -555,7 +558,20 @@ opposite damage: hard-deleting a parent CASCADE-deleted user accounts and their 
 
 **Effort:** S (doc + convention) — pays for itself the first time two requests race.
 
-#### 21. Test hygiene: never point tests at a shared DB; test the security surface first
+#### 21. Test hygiene: never point tests at a shared DB; test the security surface first — ✅ done 2026-08-05
+
+**Landed.** `backend/test/global-setup.ts` runs as Jest `globalSetup` and refuses the E2E
+suite unless `SUPABASE_URL` resolves to a local host, with a deliberately awkward escape hatch
+(`E2E_ALLOW_REMOTE_SUPABASE=yes-i-accept-data-loss`) that logs a warning when used. All four
+branches were exercised: local passes, remote refused, flag permits, wrong `NODE_ENV` refused.
+The guard-first half was done with #15.
+
+**One thing this entry implied that turned out to be false.** `test:e2e` did not set
+`NODE_ENV`, which looked like it meant the suite loaded `.env.development` via
+`process.env.NODE_ENV || 'development'`. It did not: **Jest defaults `NODE_ENV` to `test`
+when unset**, so the correct file was always selected. The script now sets it explicitly
+anyway, and the `NODE_ENV` branch of the guard earns its place by catching an _explicitly_
+wrong value rather than an unset one.
 
 **Problem.** The wave-2 project's E2E suite ran against — and mutated — the **production** database
 (registered users, deleted rows in `afterAll`). Its most security-critical guards had zero
@@ -659,7 +675,22 @@ the constructor and so fail `strictPropertyInitialization`.
 
 **Effort:** S.
 
-#### 28. OpenAPI from day one (`@nestjs/swagger` + the CLI plugin)
+#### 28. OpenAPI from day one (`@nestjs/swagger` + the CLI plugin) — ✅ done 2026-08-05
+
+**Landed**, and it was as cheap as predicted because the backend still builds with
+`nest build`. Plugin in `backend/nest-cli.json` (`classValidatorShim`, `introspectComments`),
+`/api/docs` mounted for non-production only, `npm run openapi:generate` for the schema file.
+Verified end to end with dummy credentials: both routes (`/api`, `/api/test-data`) and the
+bearer security scheme appear in the generated document.
+
+**`openapi.json` is gitignored, deliberately.** Committing a generated schema recreates the
+exact drift this item exists to end — the file goes stale the first time someone changes a
+route without regenerating, and a stale schema is more misleading than none. Generate it in
+CI or on demand.
+
+**The dependency runs the other way now:** the plugin is a Nest-CLI compiler transformer, so
+switching the backend to plain `tsc` silently stops schema inference while the build stays
+green. That is now a landmine in `CLAUDE.md`.
 
 **Problem.** The wave-2 project documented its API in hand-written markdown tables, which drifted until
 docs promised behavior the code refused (a documented 5-minute webhook window vs 60 s in
@@ -869,18 +900,13 @@ mean "never".
 
 ### Next
 
-1. **The two that never get fixed downstream: #21 and #28.** Cheap here, and the wave-2 project
-   is direct evidence that neither survives being deferred — one acquired a comment justifying
-   tests against the production DB, the other lost access to the swagger plugin by switching
-   build tooling. This template still builds with `nest build`; that window closes. #21 is
-   partly started: the auth guard it asks for first now has a spec.
-2. **Frontend hardening: #22, #23, #24.** All three field-validated, each individually XS–S,
+1. **Frontend hardening: #22, #23, #24.** All three field-validated, each individually XS–S,
    and all three cheaper before the first real UI exists than after.
-3. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
+2. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
    removes the workspace-shadowing that forced an explicit `types` array), then the
    secrets-manager path. #6 (Docker) is no longer part of this step — see the wave-3
    corrections.
-4. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
+3. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
 
