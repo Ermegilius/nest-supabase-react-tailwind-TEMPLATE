@@ -24,61 +24,63 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**4 done · 34 open · 38 total** (as of 2026-08-03). `✅` = done · `⬜` = open. Flip an
+**7 done · 31 open · 38 total** (as of 2026-08-03). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far: **#1, #2, #4, #27** — one build-hygiene pass. `start:prod` runs for the first
-time, `dist/` is flat, both workspaces compile under `strict`, and the template is on
-TypeScript 6.0.3.
+Landed so far: **#1, #2, #4, #5, #7, #27, #33** — the build-hygiene pass plus CI.
+`start:prod` runs for the first time, `dist/` is flat, both workspaces compile under `strict`
+on TypeScript 6.0.3, `npx jest` works from the root, and every push is verified by GitHub
+Actions. Half of **#8** came with CI (`.nvmrc` + `engines`); the `@types/node` alignment is
+still open.
 
 **Status means "shipped in the template", not "shipped somewhere".** The wave-3 re-read
-found that the wave-2 project has since implemented a large share of these items in *its own*
+found that the wave-2 project has since implemented a large share of these items in _its own_
 codebase — that is evidence the advice is sound, and changes nothing about this template,
 where every item is still open. The `Field` column records that evidence: `▲` shipped there
 and validated the recommendation, `▽` deliberately not taken, `✗` still unfixed there too,
 blank = not re-checked.
 
-| # | Group | Item | Status | Field |
-| --- | --- | --- | --- | --- |
-| 1 | W1 · P0 Build/DX | Flatten the backend `dist/` output; fix `start:prod` | ✅ | ▲ |
-| 2 | W1 · P0 Build/DX | Modernize backend tsconfig (`nodenext`, drop `baseUrl`) | ✅ | ▲ |
-| 3 | W1 · P0 Build/DX | Pin the workspace TypeScript SDK in `.vscode` | ⬜ | ✗ |
-| 4 | W1 · P0 Build/DX | Make the build reliable (incremental race) | ✅ | ▲ |
-| 5 | W1 · P0 Build/DX | Root Jest config for the monorepo | ⬜ | ▲ |
-| 6 | W1 · P1 Infra | Docker multi-stage images + compose | ⬜ | ▽ |
-| 7 | W1 · P1 Infra | GitHub Actions CI | ⬜ | ▲ |
-| 8 | W1 · P1 Infra | Pin Node version, align `@types/node` | ⬜ | ✗ |
-| 9 | W1 · P2 Patterns | Optional RTK Query data-layer baseline | ⬜ | ▽ |
-| 10 | W1 · P2 Patterns | Shared API-contract convention in `common/` | ⬜ | ▽ |
-| 11 | W1 · P2 Patterns | Accessibility & responsiveness baseline | ⬜ | ▲ |
-| 12 | W1 · P2 Patterns | Pre-commit hooks (husky + lint-staged) | ⬜ | ✗ |
-| 13 | W1 · P3 Docs | "Monorepo gotchas" doc | ⬜ | ▲ |
-| 14 | W1 · P3 Docs | README & docs index polish | ⬜ | ▲ |
-| 15 | W2 · Security | Backend auth: verify the Supabase JWT, drop `x-user-id` | ⬜ | ▲ |
-| 16 | W2 · Security | Security headers (helmet) + rate limiting | ⬜ | ▲ |
-| 17 | W2 · Security | Uploads: magic-byte content sniffing before the bucket | ⬜ | ▲ |
-| 18 | W2 · Security | `no-floating-promises` → error + process-level nets | ⬜ | ▲ |
-| 19 | W2 · Security | Exception filter logs 5xx + stable `errorCode` channel | ⬜ | ▲ |
-| 20 | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy) | ⬜ | ▲ |
-| 21 | W2 · Data & tests | Test hygiene: no shared DB; guards tested first | ⬜ | ✗ |
-| 22 | W2 · Frontend | Memoize context values; always-mounted providers | ⬜ | ▲ |
-| 23 | W2 · Frontend | Error boundaries from day one | ⬜ | ▲ |
-| 24 | W2 · Frontend | Route-level code-splitting baseline | ⬜ | ▲ |
-| 25 | W2 · Frontend | Tailwind v4 cascade-layer convention | ⬜ | ✗ |
-| 26 | W2 · Frontend | Dialog a11y: focus containment | ⬜ | ✗ |
-| 27 | W2 · P0 prereq | Backend tsconfig strictness parity (gated #2) | ✅ | ▲ |
-| 28 | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin | ⬜ | ✗ |
-| 29 | W2 · Tooling/docs | Pattern doc: webhook receivers | ⬜ | ▲ |
-| 30 | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs | ⬜ | ▲ |
-| 31 | W3 · P0 Build/DX | Copy non-TS assets in the build (`tsc` does not) | ⬜ | ▲ |
-| 32 | W3 · P0 Correct. | Gate schedulers off outside production | ⬜ | ▲ |
-| 33 | W3 · P0 Build/DX | A `type-check` script, and a `lint:ci` that runs it | ⬜ | ▲ |
-| 34 | W3 · P1 Infra | Secrets via a secrets manager, not committed `.env` files | ⬜ | ▲ |
-| 35 | W3 · P1 Infra | Deploy must install devDependencies to build | ⬜ | ▲ |
-| 36 | W3 · P2 Patterns | i18n baseline on both sides, with extraction tooling | ⬜ | ▲ |
-| 37 | W3 · P2 Patterns | Request-scoped context (ALS/CLS) for multi-tenant apps | ⬜ | ▲ |
-| 38 | W3 · P3 Docs | Lint the docs (`markdownlint`) | ⬜ | ▲ |
+| #   | Group             | Item                                                      | Status | Field |
+| --- | ----------------- | --------------------------------------------------------- | ------ | ----- |
+| 1   | W1 · P0 Build/DX  | Flatten the backend `dist/` output; fix `start:prod`      | ✅     | ▲     |
+| 2   | W1 · P0 Build/DX  | Modernize backend tsconfig (`nodenext`, drop `baseUrl`)   | ✅     | ▲     |
+| 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`             | ⬜     | ✗     |
+| 4   | W1 · P0 Build/DX  | Make the build reliable (incremental race)                | ✅     | ▲     |
+| 5 | W1 · P0 Build/DX | Root Jest config for the monorepo | ✅ | ▲ |
+| 6   | W1 · P1 Infra     | Docker multi-stage images + compose                       | ⬜     | ▽     |
+| 7 | W1 · P1 Infra | GitHub Actions CI | ✅ | ▲ |
+| 8 | W1 · P1 Infra | ~~Pin Node version~~, align `@types/node` (half done) | ⬜ | ✗ |
+| 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                    | ⬜     | ▽     |
+| 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`               | ⬜     | ▽     |
+| 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                   | ⬜     | ▲     |
+| 12  | W1 · P2 Patterns  | Pre-commit hooks (husky + lint-staged)                    | ⬜     | ✗     |
+| 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                    | ⬜     | ▲     |
+| 14  | W1 · P3 Docs      | README & docs index polish                                | ⬜     | ▲     |
+| 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id`   | ⬜     | ▲     |
+| 16  | W2 · Security     | Security headers (helmet) + rate limiting                 | ⬜     | ▲     |
+| 17  | W2 · Security     | Uploads: magic-byte content sniffing before the bucket    | ⬜     | ▲     |
+| 18  | W2 · Security     | `no-floating-promises` → error + process-level nets       | ⬜     | ▲     |
+| 19  | W2 · Security     | Exception filter logs 5xx + stable `errorCode` channel    | ⬜     | ▲     |
+| 20  | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy)        | ⬜     | ▲     |
+| 21  | W2 · Data & tests | Test hygiene: no shared DB; guards tested first           | ⬜     | ✗     |
+| 22  | W2 · Frontend     | Memoize context values; always-mounted providers          | ⬜     | ▲     |
+| 23  | W2 · Frontend     | Error boundaries from day one                             | ⬜     | ▲     |
+| 24  | W2 · Frontend     | Route-level code-splitting baseline                       | ⬜     | ▲     |
+| 25  | W2 · Frontend     | Tailwind v4 cascade-layer convention                      | ⬜     | ✗     |
+| 26  | W2 · Frontend     | Dialog a11y: focus containment                            | ⬜     | ✗     |
+| 27  | W2 · P0 prereq    | Backend tsconfig strictness parity (gated #2)             | ✅     | ▲     |
+| 28  | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin                   | ⬜     | ✗     |
+| 29  | W2 · Tooling/docs | Pattern doc: webhook receivers                            | ⬜     | ▲     |
+| 30  | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs                       | ⬜     | ▲     |
+| 31  | W3 · P0 Build/DX  | Copy non-TS assets in the build (`tsc` does not)          | ⬜     | ▲     |
+| 32  | W3 · P0 Correct.  | Gate schedulers off outside production                    | ⬜     | ▲     |
+| 33 | W3 · P0 Build/DX | A `type-check` script, and a `lint:ci` that runs it | ✅ | ▲ |
+| 34  | W3 · P1 Infra     | Secrets via a secrets manager, not committed `.env` files | ⬜     | ▲     |
+| 35  | W3 · P1 Infra     | Deploy must install devDependencies to build              | ⬜     | ▲     |
+| 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
+| 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
+| 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
 
 ---
 
@@ -122,7 +124,7 @@ file not under `rootDir`).
 ### 2. Modernize `backend/tsconfig.json` (TS 7 removals — no longer hypothetical)
 
 **Problem.** The current config uses `moduleResolution: "node"` and `baseUrl`. When this item
-was written both were merely *deprecated*. **TypeScript 7.0.2 is now `latest` on npm and has
+was written both were merely _deprecated_. **TypeScript 7.0.2 is now `latest` on npm and has
 removed them outright.**
 
 The ladder is 5.9 → **6.0.3** → 7.x. TypeScript 6.x is a normal stable release (6.0.2 and
@@ -143,7 +145,7 @@ Measured on 2026-08-03 by running TS 7.0.2 against this repo without modifying i
   That makes **#27 a prerequisite of this item, not an optional companion.**
 - Once the config errors clear, `TS6059` surfaces for `common/supabase.types.ts` — see #1.
 
-**The good news:** no *source* errors beyond those. The application code is otherwise
+**The good news:** no _source_ errors beyond those. The application code is otherwise
 TS-7-clean — verified after this item landed: both workspaces typecheck under 7.0.2 with
 `exit 0`.
 
@@ -163,7 +165,7 @@ produced:
 
 Microsoft targets **TypeScript 7.1** for the return of the programmatic API. Until it lands,
 the vendor-recommended shape is staged adoption, which is what this template now follows:
-**6.x is the source of truth for emit and tooling**, and 7 can run *beside* it as a fast,
+**6.x is the source of truth for emit and tooling**, and 7 can run _beside_ it as a fast,
 non-blocking type checker via `@typescript/native-preview` (binary `tsgo`, so it does not
 collide with `tsc`). Revisit the upgrade when 7.1 ships and the two packages above clear.
 
@@ -219,7 +221,7 @@ stale `.tsbuildinfo` makes tsc think nothing changed, so it emits nothing.
 
 **Worse than this entry claimed, and hit live while landing #1/#2/#27.** The failure is not
 limited to `--watch`, and it does not crash — **`nest build` exits 0 and leaves `dist/` empty.**
-It only appears from the *second* build onward, because the first has no `.tsbuildinfo` yet, so
+It only appears from the _second_ build onward, because the first has no `.tsbuildinfo` yet, so
 a clean CI checkout never reproduces it. The stale file is `backend/tsconfig.build.tsbuildinfo`
 (named after `tsconfig.build.json`, not `tsconfig.json`) — deleting the obvious
 `tsconfig.tsbuildinfo` does nothing.
@@ -229,11 +231,16 @@ saying why it must not come back. Verified with three consecutive builds, each e
 `dist/main.js`. Still optional: run dev from source with
 `ts-node-dev --respawn --transpile-only src/main.ts`. **Effort:** XS.
 
-### 5. Add a root Jest config for the monorepo
+### 5. Add a root Jest config for the monorepo — ✅ done 2026-08-03
 
 **Problem.** Jest config lives only in `backend/package.json`. An editor Jest runner (e.g.
 vscode-jest) launched from the repo root finds no config, falls back to Babel, and can't
 transpile the TypeScript → false "failures"; watch-mode also reports "no tests found".
+
+**Reproduced before fixing.** `npx jest` from the root reported `Test Suites: 1 failed`, a
+Babel parse error on a perfectly valid spec. Note that `npx jest --listTests` exits 0 and
+prints the spec even in the broken state — Jest's default `testMatch` finds the file without
+loading any config, so listing tests proves nothing. Run them.
 
 **Change.** Add `jest.config.js` at the root:
 
@@ -270,20 +277,43 @@ lockfiles usually carry cross-platform optional deps, but if a build fails on
 `*-linux-x64-musl`, regenerate the lockfile on Linux or use `npm install` in the build
 stage. **Effort:** M.
 
-### 7. Continuous integration (GitHub Actions)
+### 7. Continuous integration (GitHub Actions) — ✅ done 2026-08-03
 
 **Problem.** No `.github/`. Build/lint/test were re-run by hand at every step.
 
-**Change.** `.github/workflows/ci.yml` on PR + `main`: `npm ci` → `lint` → `type-check`
-→ `test` → `build` for both workspaces, with npm caching. **Effort:** S.
+**Change (landed).** `.github/workflows/ci.yml` on PR + `main`: `npm ci` → `lint:ci` →
+`test` → `build`, Node from `.nvmrc`, npm cache on, and concurrency cancelling superseded
+runs on branches but never on `main`.
 
-### 8. Pin the Node version and align `@types/node`
+**Two things this needed before it was worth having**, both found by deliberately breaking
+the build to check CI would notice:
+
+- **`lint` must not carry `--fix`.** The backend script did. A fixing linter in CI repairs the
+  problem in a throwaway checkout and reports success. Split into `lint` (check) and
+  `lint:fix`.
+- **`--max-warnings 0`, or the lint step is decorative.** With an unused variable added,
+  ESLint printed `0 errors, 1 warning` and **exited 0** — several backend rules are `warn`.
+  The run was only saved by `type-check` catching `TS6133`. Anything at `warn` severity is
+  invisible to CI without this flag.
+
+**Also asserts `backend/dist/main.js` exists after the build.** `nest build` can exit 0 having
+emitted nothing (#4); a clean CI checkout cannot reproduce that, but the assertion is one line
+and the failure mode is silent. **Effort:** S.
+
+### 8. Pin the Node version and align `@types/node` — half done
 
 **Problem.** Nest 11 needs Node ≥ 20; nothing records the expected version. `@types/node`
 is also skewed (`^22` in backend vs `^24` in frontend).
 
-**Change.** Root `engines: { "node": ">=20" }`, a `.nvmrc` (e.g. `22`), and a single
-`@types/node` major across workspaces. **Effort:** XS.
+**Done 2026-08-03:** root `engines: { "node": ">=20" }` and a `.nvmrc` pinning `22`, which CI
+reads via `node-version-file` so the version lives in exactly one place.
+
+**Still open — and it costs more than tidiness.** The `@types/node` skew is why npm cannot
+hoist that package, so it keeps a backend-local `node_modules/@types` containing only `node`.
+That local directory shadows the hoisted `@types`, and TypeScript 7 then fails to discover
+`@types/jest` at all. Aligning the majors removes the cause; until then
+`backend/tsconfig.json` compensates with an explicit `types` array. **Effort:** XS, plus
+whatever a `@types/node` major bump surfaces on the backend.
 
 ---
 
@@ -585,7 +615,7 @@ tiny — retrofitting strictness onto a grown codebase is a project.
 
 **Reclassified from P3 to a prerequisite of #2 (2026-08-03).** TypeScript 7 makes `strict`
 the default, so this stops being a quality choice and becomes something the upgrade does
-*to* the code whether or not it is ready. Doing it deliberately on 5.9 — where each newly
+_to_ the code whether or not it is ready. Doing it deliberately on 5.9 — where each newly
 strict error can be fixed in isolation — is far cheaper than discovering the same errors
 mixed in with the config removals of #2. Known first casualty: `SupabaseService`'s
 `supabaseClient` / `supabaseAdmin` fields, which are assigned in `onModuleInit` rather than
@@ -647,7 +677,7 @@ implemented there**, several of them precisely as written, including both thrott
 and the ESM-in-CJS upload gotcha. That is the strongest signal this backlog has: the items
 below are not speculative.
 
-Equally useful is where it *didn't* follow the plan.
+Equally useful is where it _didn't_ follow the plan.
 
 ### Corrections to earlier items
 
@@ -673,7 +703,7 @@ compiles `commonjs` / `es2017`. Land the validated half first; treat `nodenext` 
 ### Items still unfixed there too
 
 Items #3, #8, #12, #21, #25, #26 and #28 remain open in the wave-2 project as well. Two are
-worth calling out because they show *how* these rot:
+worth calling out because they show _how_ these rot:
 
 - **#21 (tests on a shared DB) was not fixed — it was formalised.** `jest-e2e.config.ts` there
   now carries a comment stating that E2E runs against the production database and that this is
@@ -708,14 +738,20 @@ meant a test run dispatching **real notifications to real users** (findings C7 /
 (`is-scheduler-enabled.ts` there, with its own unit spec) rather than unconditionally in the
 module list. Pairs with #30. **Effort:** XS. **This is the highest-severity new item.**
 
-#### 33. A `type-check` script, and a `lint:ci` that runs it
+#### 33. A `type-check` script, and a `lint:ci` that runs it — ✅ done 2026-08-03
 
 **Problem.** This template has no way to type-check without building. `npm run lint` checks
 style, `npm run build` emits artifacts; nothing answers "does this compile?" cheaply, so CI
 either skips it or pays for a full build.
 
-**Change.** `"type-check": "tsc --noEmit"` in both workspaces and a
-`"lint:ci": "npm run lint && npm run type-check"` aggregate. **Effort:** XS.
+**Change (landed).** `type-check` in both workspaces (`tsc -p <config> --noEmit` — the
+frontend needs `tsconfig.app.json` explicitly, since its root `tsconfig.json` is a
+solution-style file with `files: []`), aggregated at the root alongside `type-check:backend` /
+`type-check:frontend`, and a `lint:ci` that runs lint then type-check. CI runs `lint:ci`.
+
+**It earned its keep immediately:** when an unused variable was planted to test CI, ESLint
+passed it as a warning and `type-check` was the step that failed the run. The two checks
+overlap far less than they appear to. **Effort:** XS.
 
 #### 34. Secrets via a secrets manager, not committed `.env` files
 
@@ -725,13 +761,13 @@ committed. The wave-2 project moved to **Infisical**, wrapping each script
 (`infisical run --env=dev -- <cmd>`) so no secret ever lands on disk.
 
 **Change.** Keep `.env` files as the zero-config default, but document the wrapper pattern and
-ship the `.infisical.json`-style config as an opt-in. The migration is mechanical *if the
-scripts are already the single entry point* — which is the part to get right early.
+ship the `.infisical.json`-style config as an opt-in. The migration is mechanical _if the
+scripts are already the single entry point_ — which is the part to get right early.
 **Effort:** S (docs + optional config).
 
 #### 35. The deploy must install devDependencies to build
 
-**Problem.** A production deploy that runs `npm ci --omit=dev` and *then* builds fails:
+**Problem.** A production deploy that runs `npm ci --omit=dev` and _then_ builds fails:
 `typescript` and every `@types/*` package are devDependencies. The wave-2 project shipped a
 fix for exactly this. Related trap it also documented: changes to a deploy script that the
 running deploy has already read take effect **one deploy late**.
@@ -742,7 +778,7 @@ deploy doc. **Effort:** XS.
 
 #### 36. i18n baseline on both sides, with extraction tooling
 
-**Problem.** The wave-2 project runs `i18next` on backend *and* frontend, with three separate
+**Problem.** The wave-2 project runs `i18next` on backend _and_ frontend, with three separate
 localization guides and a nine-script `i18n:*` toolchain (`extract`, `sync`, `types`, `status`,
 `lint`). Retrofitting localization means touching every string in the app; none of that cost is
 visible at template stage.
@@ -788,7 +824,7 @@ now known to mean "never".
    support it; see #2. Remaining in this step: #4, #5, #31, #33.
 2. **Security baseline: #15, #16, #18, #19, #32 (+ the XS fixes #22, #27)** — one hardening
    pass (~a day). Every one of these is field-validated. #32 joins the pass because an
-   ungated scheduler is a *correctness* bug with a production blast radius, not a nicety.
+   ungated scheduler is a _correctness_ bug with a production blast radius, not a nicety.
 3. **The two that never get fixed downstream: #21 and #28.** Cheap here, and the wave-2
    project is direct evidence that neither survives being deferred — one acquired a comment
    justifying tests against the production DB, the other lost access to the swagger plugin by

@@ -31,11 +31,14 @@ Run from the repo root unless noted.
 | `npm run dev` — both servers via concurrently | — |
 | `npm run start:backend:dev` (root) or `npm run start:dev` inside `backend/` | `nest start` from the repo root — env resolution breaks, see Landmines |
 | `npm run build` | — |
-| `npm run lint` | — |
-| `npm run test:backend` | `npx jest` from the repo root — Jest config lives only in `backend/package.json`, so the root finds none |
+| `npm run lint:ci` — what CI runs: lint + type-check, both workspaces | assuming `npm run lint` alone gates anything; several backend rules are `warn`, and only `--max-warnings 0` makes those fail |
+| `npm run lint:fix` to auto-fix | expecting `npm run lint` to fix anything — it is check-only on purpose, so CI cannot repair a problem and call it success |
+| `npm test` or `npx jest` from the root — `jest.config.js` delegates to the backend | — |
 | `npm run generate:types` after editing the `--project-id` placeholder | running it as-shipped — the script contains a literal `<your-project-id>` |
 
-`npm run test` at the root is the npm default stub and exits 1 by design.
+CI (`.github/workflows/ci.yml`) runs `npm ci` → `lint:ci` → `test` → `build`, takes its Node
+version from `.nvmrc`, and then asserts `backend/dist/main.js` exists — because the build can
+exit 0 having emitted nothing.
 
 **`npx tsc -v` from the repo root reports 5.9.3, which is not the version your code compiles
 with.** Both workspaces declare TypeScript 6.x and get their own copy under

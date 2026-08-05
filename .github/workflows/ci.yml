@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the older run; main is never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Single source of truth for the Node version — keep it in .nvmrc, not here.
+          node-version-file: .nvmrc
+          cache: npm
+
+      # `npm ci` installs both workspaces from the lockfile, devDependencies included.
+      # Do not add --omit=dev: typescript and every @types/* package live there, so the
+      # build cannot resolve types without them.
+      - run: npm ci
+
+      # lint:ci = eslint (check-only, no --fix) + tsc --noEmit across both workspaces.
+      # The backend `lint` script deliberately does not carry --fix: a fixing linter in CI
+      # repairs the problem in a throwaway checkout and reports success.
+      - run: npm run lint:ci
+
+      - run: npm test
+
+      # Build last: it is the slowest step and the one the others usually predict.
+      - run: npm run build
+
+      # The backend build is silently breakable — a stale .tsbuildinfo can make tsc emit
+      # nothing while still exiting 0. A clean checkout cannot reproduce it, so assert the
+      # entry point exists rather than trusting the exit code.
+      - name: Assert the backend actually emitted an entry point
+        run: test -f backend/dist/main.js

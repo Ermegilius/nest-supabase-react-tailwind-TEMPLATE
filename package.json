@@ -8,7 +8,7 @@
     "backend"
   ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "jest",
     "start:backend": "npm --workspace backend run start",
     "start:backend:dev": "npm --workspace backend run start:dev",
     "start:backend:debug": "npm --workspace backend run start:debug",
@@ -33,7 +33,12 @@
     "clean:all": "rm -rf node_modules && npm run clean",
     "generate:types": "npx supabase gen types typescript --project-id <your-project-id> > common/supabase.types.ts && npx tsc common/supabase.types.ts --declaration --emitDeclarationOnly --outDir common && rm common/supabase.types.ts",
     "format": "prettier --write .",
-    "format:frontend": "prettier --write \"frontend/**/*.{js,jsx,ts,tsx,css,json}\""
+    "format:frontend": "prettier --write \"frontend/**/*.{js,jsx,ts,tsx,css,json}\"",
+    "type-check:backend": "npm --workspace backend run type-check",
+    "type-check:frontend": "npm --workspace frontend run type-check",
+    "type-check": "npm run type-check:backend && npm run type-check:frontend",
+    "lint:ci": "npm run lint && npm run type-check",
+    "lint:fix": "npm --workspace backend run lint:fix && npm --workspace frontend run lint:fix"
   },
   "repository": {
     "type": "git",
@@ -50,5 +55,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.78.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
