@@ -4,7 +4,7 @@ Lessons distilled from real projects built on (or alongside) this template. Each
 records the problem that actually surfaced during a build, the concrete change for this
 template, and a rough effort estimate.
 
-Three waves so far:
+Four waves so far:
 
 - **Wave 1 (#1–#14)** — **url-checker** (a NestJS + React/Vite + Tailwind app): build & DX
   papercuts, missing infrastructure.
@@ -24,11 +24,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**13 done · 25 open · 38 total** (as of 2026-08-05). `✅` = done · `⬜` = open. Flip an
+**16 done · 23 open · 39 total** (as of 2026-08-05). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in four passes:
+Landed so far, in five passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -41,6 +41,9 @@ Landed so far, in four passes:
 - **The two that never get fixed downstream — #21, #28.** The E2E suite refuses any non-local
   database, and the API describes itself via the swagger CLI plugin while the build tooling
   still permits it.
+- **Frontend hardening — #22, #23, #24.** Contexts memoised, two error boundaries, every route
+  lazily loaded. This pass surfaced **#39**: the frontend has no test runner, so #23 shipped
+  verified by compilation only.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -76,14 +79,14 @@ too, blank = not re-checked.
 | 18  | W2 · Security     | `no-floating-promises` → error + process-level nets       | ✅     | ▲     |
 | 19  | W2 · Security     | Exception filter logs 5xx + stable `errorCode` channel    | ✅     | ▲     |
 | 20  | W2 · Data & tests | DB-enforced invariants (uniques, locks, FK policy)        | ⬜     | ▲     |
-| 21 | W2 · Data & tests | Test hygiene: no shared DB; guards tested first | ✅ | ✗ |
-| 22  | W2 · Frontend     | Memoize context values; always-mounted providers          | ⬜     | ▲     |
-| 23  | W2 · Frontend     | Error boundaries from day one                             | ⬜     | ▲     |
-| 24  | W2 · Frontend     | Route-level code-splitting baseline                       | ⬜     | ▲     |
+| 21  | W2 · Data & tests | Test hygiene: no shared DB; guards tested first           | ✅     | ✗     |
+| 22  | W2 · Frontend     | Memoize context values; always-mounted providers          | ✅     | ▲     |
+| 23  | W2 · Frontend     | Error boundaries from day one                             | ✅     | ▲     |
+| 24  | W2 · Frontend     | Route-level code-splitting baseline                       | ✅     | ▲     |
 | 25  | W2 · Frontend     | Tailwind v4 cascade-layer convention                      | ⬜     | ✗     |
 | 26  | W2 · Frontend     | Dialog a11y: focus containment                            | ⬜     | ✗     |
 | 27  | W2 · P0 prereq    | Backend tsconfig strictness parity (gated #2)             | ✅     | ▲     |
-| 28 | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin | ✅ | ✗ |
+| 28  | W2 · Tooling/docs | OpenAPI via the nest-cli swagger plugin                   | ✅     | ✗     |
 | 29  | W2 · Tooling/docs | Pattern doc: webhook receivers                            | ⬜     | ▲     |
 | 30  | W2 · Tooling/docs | Pattern doc: schedulers & cron jobs                       | ⬜     | ▲     |
 | 31  | W3 · P0 Build/DX  | Copy non-TS assets in the build (`tsc` does not)          | ⬜     | ▲     |
@@ -94,6 +97,7 @@ too, blank = not re-checked.
 | 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
+| 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ⬜     |       |
 
 ---
 
@@ -588,7 +592,13 @@ actually run `test:cov` in CI.
 
 ### Frontend hardening — P2
 
-#### 22. Memoize context values; keep providers always-mounted
+#### 22. Memoize context values; keep providers always-mounted — ✅ done 2026-08-05
+
+**Landed** in both `AuthProvider` and `ThemeProvider`: callbacks in `useCallback`, value in
+`useMemo`. The two go together — an unstable callback reference inside the value object
+defeats the `useMemo` on every render, so doing only the second half achieves nothing. The
+always-mounted rule is now a comment at the return statement, where someone would otherwise
+add the early `return <Spinner/>`.
 
 **Problem (present in this template today).** `AuthProvider` recreates its `value` object
 and both callbacks on every render, so every consumer re-renders on any provider state
@@ -602,7 +612,15 @@ the always-mounted Provider, never instead of it.
 
 **Effort:** XS.
 
-#### 23. Error boundaries from day one
+#### 23. Error boundaries from day one — ✅ done 2026-08-05
+
+**Landed** as `frontend/src/components/ErrorBoundary.tsx`, mounted twice: once in `main.tsx`
+outside the providers (so a provider that throws is still caught — the router-level boundary
+sits below them and cannot see that), and once inside `AppRouter` keyed by `pathname`, so a
+crashed page clears itself on navigation.
+
+**Not verified at runtime.** The frontend has no test runner at all, so this was confirmed by
+compilation and build only — its catch/reset behaviour is unexercised. See #39.
 
 **Problem.** The wave-2 project shipped for months with zero error boundaries — any render error
 anywhere produced a blank white screen.
@@ -613,7 +631,17 @@ self-recovers on navigation.
 
 **Effort:** S.
 
-#### 24. Route-level code-splitting baseline
+#### 24. Route-level code-splitting baseline — ✅ done 2026-08-05
+
+**Landed.** Every page is `React.lazy`, with one `<Suspense>` boundary in `AppRouter`. The
+layout shell (`App`) stays eagerly imported on purpose: it wraps the lazy pages, so splitting
+it would only add a request waterfall. Named exports need the
+`.then((m) => ({ default: m.X }))` form — `React.lazy` requires a default export.
+
+Verified by the emitted bundle: six route chunks (`LandingPage`, `LoginPage`,
+`DashboardPage`, `Component1`–`3`) alongside the main one. Today the main chunk is still most
+of the weight — React, the router and supabase-js — which is the point: the _next_ heavy
+dependency lands in a route chunk instead of on the landing page.
 
 **Problem.** The wave-2 project retrofitted lazy routes only after the initial bundle reached ~1.2 MB
 (a charting lib + a map lib shipped to the landing page). Retrofitting means auditing
@@ -875,6 +903,34 @@ by the data layer. Not for single-tenant apps — it is real complexity. **Effor
 `lint:ci` from #33. Catches broken link fragments and dead relative links — the failure mode
 that makes a doc actively misleading. **Effort:** XS.
 
+---
+
+## Wave 4 — found while implementing the backlog
+
+### 39. The frontend has no test runner
+
+**Problem.** `frontend/package.json` declares no test script and no runner. The backend has
+Jest, `jest.config.js` at the root delegates to it, and CI runs `npm test` — so the pipeline
+looks like it tests the project while covering exactly half of it, and the half with all the
+user-facing logic is the uncovered one.
+
+This surfaced while landing #23: the error boundary's whole purpose is behaviour under a
+thrown error, and there was no way to exercise it. It shipped verified by compilation only.
+The same gap covers the auth context, the axios interceptor's `errorCode` branching and the
+token-expiry helper — all logic with branches worth asserting.
+
+**Change.** Vitest (it reuses the existing Vite config and its `resolve.alias`, so the
+`@common`/`@src` aliases work with no second resolver to keep in sync) plus
+`@testing-library/react` and `jsdom`. Add `test` and `test:watch` to the frontend, aggregate
+at the root, and have CI run both workspaces.
+
+First specs, mirroring the backend's guard-first rule: the error boundary catches and resets
+on `resetKey`; `readExpiry` returns null for a malformed token rather than throwing; the
+response interceptor branches on `errorCode`.
+
+**Effort:** S. **Note the ordering trap:** adding a runner after a UI exists means writing the
+first test against code designed without testability in mind — cheap now, a project later.
+
 ## Suggested order
 
 Three passes are done. What remains is ordered by the same principle wave 3 established: the
@@ -900,8 +956,9 @@ mean "never".
 
 ### Next
 
-1. **Frontend hardening: #22, #23, #24.** All three field-validated, each individually XS–S,
-   and all three cheaper before the first real UI exists than after.
+1. **#39 — a frontend test runner.** Promoted to first because it is now the largest hole in
+   the pipeline: CI runs `npm test` and covers only the backend. Landing #22–#24 without it
+   means three pieces of behaviour-critical UI code shipped unexercised.
 2. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
    removes the workspace-shadowing that forced an explicit `types` array), then the
    secrets-manager path. #6 (Docker) is no longer part of this step — see the wave-3

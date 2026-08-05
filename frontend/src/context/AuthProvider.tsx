@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../supabase/supabase";
 import { AuthContext } from "./AuthContext";
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signInWithGoogle = async (): Promise<void> => {
+  const signInWithGoogle = useCallback(async (): Promise<void> => {
     try {
       setError(null);
       const { error } = await supabase.auth.signInWithOAuth({
@@ -64,9 +64,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setError(errorMessage);
       throw err;
     }
-  };
+  }, []);
 
-  const signOut = async (): Promise<void> => {
+  const signOut = useCallback(async (): Promise<void> => {
     try {
       setError(null);
       const { error } = await supabase.auth.signOut();
@@ -83,13 +83,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setError(errorMessage);
       throw err;
     }
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{ session, user, loading, error, signInWithGoogle, signOut }}
-    >
-      {children}
-    </AuthContext.Provider>
+  // Memoised so consumers re-render on real auth changes, not on every provider render.
+  // Both callbacks are useCallback'd for the same reason — an unstable function reference
+  // in here would defeat the useMemo below on every single render.
+  const value = useMemo(
+    () => ({ session, user, loading, error, signInWithGoogle, signOut }),
+    [session, user, loading, error, signInWithGoogle, signOut],
   );
+
+  // NOTE: never gate this on `loading` with an early `return <Spinner/>` before the Provider.
+  // Unmounting the Provider while children are still mounted is what produces the
+  // intermittent "useAuth must be used within AuthProvider" crash. Render loading states
+  // inside the tree, not instead of it.
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

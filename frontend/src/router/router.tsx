@@ -1,15 +1,31 @@
-import { Route, Routes, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@src/hooks/useAuth";
 import { ProtectedRoute } from "../components/ProtectedRoute";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import App from "../App";
-import LoginPage from "@src/pages/LoginPage";
-import LandingPage from "@src/pages/LandingPage";
 import type { ReactNode } from "react";
 import { LoadingSpinner } from "@src/components/LoadingSpinner";
-import DashboardPage from "@src/pages/DashboardPage";
-import { Component1 } from "@src/components/Component1";
-import { Component2 } from "@src/components/Component2";
-import { Component3 } from "@src/components/Component3";
+
+// Route-level code splitting. Each page ships in its own chunk, so the first heavy
+// dependency a project adds (charts, maps, an editor) lands off the initial bundle by
+// default. Retrofitting this later means auditing every route and CSS side-effect import by
+// hand; starting lazy costs nothing.
+//
+// `App` is imported eagerly on purpose: it is the layout shell that wraps the lazy pages,
+// so splitting it would only add a waterfall.
+const LandingPage = lazy(() => import("@src/pages/LandingPage"));
+const LoginPage = lazy(() => import("@src/pages/LoginPage"));
+const DashboardPage = lazy(() => import("@src/pages/DashboardPage"));
+const Component1 = lazy(() =>
+  import("@src/components/Component1").then((m) => ({ default: m.Component1 })),
+);
+const Component2 = lazy(() =>
+  import("@src/components/Component2").then((m) => ({ default: m.Component2 })),
+);
+const Component3 = lazy(() =>
+  import("@src/components/Component3").then((m) => ({ default: m.Component3 })),
+);
 
 /**
  * PublicRoute - redirects authenticated users to /dashboard
@@ -32,35 +48,43 @@ function CatchAll() {
 }
 
 export const AppRouter = () => {
+  // Keyed by pathname so a crashed page clears itself on navigation rather than wedging
+  // the app until a reload.
+  const { pathname } = useLocation();
+
   return (
-    <Routes>
-      {/* Public Routes - no layout wrapper */}
-      <Route path="/" element={<LandingPage />} />
-      <Route
-        path="/login"
-        element={
-          <PublicRoute>
-            <LoginPage />
-          </PublicRoute>
-        }
-      />
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<LoadingSpinner />}>
+        <Routes>
+          {/* Public Routes - no layout wrapper */}
+          <Route path="/" element={<LandingPage />} />
+          <Route
+            path="/login"
+            element={
+              <PublicRoute>
+                <LoginPage />
+              </PublicRoute>
+            }
+          />
 
-      {/* Protected Routes - wrapped in App layout */}
-      <Route
-        element={
-          <ProtectedRoute>
-            <App />
-          </ProtectedRoute>
-        }
-      >
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/link-1" element={<Component1 />} />
-        <Route path="/link-2" element={<Component2 />} />
-        <Route path="/link-3" element={<Component3 />} />
-      </Route>
+          {/* Protected Routes - wrapped in App layout */}
+          <Route
+            element={
+              <ProtectedRoute>
+                <App />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/link-1" element={<Component1 />} />
+            <Route path="/link-2" element={<Component2 />} />
+            <Route path="/link-3" element={<Component3 />} />
+          </Route>
 
-      {/* Catch-all: redirect based on auth */}
-      <Route path="*" element={<CatchAll />} />
-    </Routes>
+          {/* Catch-all: redirect based on auth */}
+          <Route path="*" element={<CatchAll />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 };

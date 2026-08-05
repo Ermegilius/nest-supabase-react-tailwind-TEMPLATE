@@ -117,6 +117,18 @@ global limits — override a tier by its name.
 transformer. Switch the backend to plain `tsc` and the plugin stops running: the build stays
 green and the generated schema quietly loses its inferred types and validation constraints.
 
+**`npm test` covers the backend only — the frontend has no test runner at all.** There is no
+`test` script in `frontend/package.json` and no vitest; the root `jest.config.js` delegates to
+the backend workspace. So a green CI run says nothing about any React code, including the
+error boundary and the axios interceptor. Do not read "tests pass" as "the frontend works".
+Plan item #39.
+
+**Providers must stay mounted while their children are.** `AuthProvider` and `ThemeProvider`
+memoise their value and callbacks; do not add an early `return <Spinner/>` above the Provider
+to gate on `loading`. Unmounting a Provider while consumers are still mounted produces the
+intermittent "useAuth must be used within AuthProvider" crash. Render loading states inside
+the tree.
+
 **Jest sets `NODE_ENV=test` on its own when it is unset**, so a bare `jest` run does *not*
 fall through to `.env.development` as the envFilePath expression suggests. Verified
 2026-08-05 — worth knowing before "fixing" a bug that is not there.
