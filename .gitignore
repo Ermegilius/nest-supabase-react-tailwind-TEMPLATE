@@ -3,20 +3,19 @@
 # ======================
 .env
 .env.*
-!.env.production.template
-!.env.local.template
+# Only placeholder files may be committed, and they are recognised by their suffix rather than
+# by name. Do NOT add an un-ignore line for a real filename: `.env.project`, `.env.vault`,
+# `supabase/.env.production` and `supabase/.env.preview` were un-ignored here until 2026-08-08,
+# so any project that created one would have committed it with `git status` showing nothing
+# unusual. A suffix rule cannot rot that way — a new environment needs no new exception.
 !.env.example
-!.env.project
-!.env.vault
+!.env*.template
 
 # ======================
 # Supabase
 # ======================
 supabase/.env.local
 supabase/.env.keys
-!supabase/.env.production
-!supabase/.env.preview
-!.env.supabase.local.template
 supabase-project
 supabase-prod
 supabase-project/volumes/db

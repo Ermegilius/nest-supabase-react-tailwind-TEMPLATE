@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**19 done · 21 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**20 done · 20 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in eight passes:
+Landed so far, in nine passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -55,6 +55,9 @@ Landed so far, in eight passes:
 - **Deploy constraints — #35.** `docs/deployment.md`, plus two defects it exposed on the
   production path: a `build:prod` that called a script which does not exist, and `cross-env`
   sitting in devDependencies while `start:prod` depends on it.
+- **Secret-file exposure — #40.** The `.gitignore` exceptions no longer name real files; a
+  suffix rule (`!.env*.template`) replaced the list that had un-ignored four secret-shaped
+  names. Split out of #34 when that item was decided against at template level.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -114,7 +117,7 @@ too, blank = not re-checked.
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
 | 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ✅     |       |
-| 40  | W4 · Security     | `.gitignore` un-ignores four secret-shaped filenames      | ⬜     |       |
+| 40  | W4 · Security     | `.gitignore` un-ignores four secret-shaped filenames      | ✅     |       |
 
 ---
 
@@ -1032,7 +1035,7 @@ response interceptor branches on `errorCode`.
 **Effort:** S. **Note the ordering trap:** adding a runner after a UI exists means writing the
 first test against code designed without testability in mind — cheap now, a project later.
 
-### 40. `.gitignore` un-ignores four secret-shaped filenames
+### 40. `.gitignore` un-ignores four secret-shaped filenames — ✅ done 2026-08-08
 
 **Problem.** The env protection is real — `.env` and `.env.*` are ignored, and
 `git check-ignore` confirms `.env.production` and `.env.development` are covered. But the rule
@@ -1049,11 +1052,22 @@ creates one of those names, and `git status` will show it as a normal untracked 
 warning at all. `.env.production.template` is also committable, which is correct — a template
 of the file is the point.
 
-**Change.** Drop the un-ignore lines for the four names above; keep only the `*.template` and
-`.env.example` exceptions. Anything that genuinely must be committed should carry `.template` /
-`.example` in its name, so the exception list stays a pattern rather than a list of special
-cases. Then re-verify with `git check-ignore -v` in both directions — that the four are ignored
-and the templates are still visible.
+**Change (landed).** The four un-ignore lines are gone, and the three per-name template
+exceptions collapsed into one suffix rule: `!.env.example` plus `!.env*.template`. The point is
+that the exception is now recognised by **suffix rather than by name** — a new environment needs
+no new exception line, so the list cannot drift back into naming real files. A comment at the
+rule says so, naming the four that were exposed.
+
+`.env.project` and `.env.vault` are dotenv-vault concepts and this template does not use
+dotenv-vault, so those two exceptions were serving nothing at all.
+
+**Verified in both directions**, which is the only way this check is worth anything: 12 real
+env filenames are ignored (including `supabase/.env.production`, `supabase/.env.preview` and a
+nested `backend/.env.production`), 5 placeholder filenames stay visible, and
+`git ls-files | git check-ignore --stdin` is empty — no already-tracked file was swallowed by
+the tightened rule. One of the visible five, `supabase/.env.staging.template`, never had an
+exception of its own; it passes because the suffix rule generalises, which is the property the
+old list lacked.
 
 **Found while scoping #34** (2026-08-08), which claimed the broader "nothing stops a commit" and
 was wrong; this is the narrow, real version of it. Independent of any secrets-manager decision,
@@ -1090,15 +1104,15 @@ mean "never".
    retired a wrong diagnosis this backlog had been repeating.
 8. **#35 — deploy constraints** (2026-08-08). Documented rather than scripted, because there is
    no deploy recipe here to attach to; it paid for itself by exposing two broken prod scripts.
+9. **#40 — the `.gitignore` un-ignore holes** (2026-08-08), split out of #34.
 
 ### Next
 
-**The infra group is closed.** #35 landed, #8 landed, and #34 was decided against at template
-level — so what remains is no longer a queue with an obvious head.
+**Every open item is now an absent feature, not a live defect.** The infra group is closed (#35
+and #8 landed, #34 was decided against at template level), and #40 took the last known hole in
+the shipped code. What remains is either waiting on a feature class to appear or is meta-work.
 
-1. **#40 — the `.gitignore` un-ignore holes.** XS, security-shaped, and the only open item that
-   is a live defect in the template rather than an absent feature.
-2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
+1. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
 
