@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**17 done · 22 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**18 done · 21 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in six passes:
+Landed so far, in seven passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -49,6 +49,9 @@ Landed so far, in six passes:
 - **A frontend test runner — #39.** Vitest + Testing Library on the frontend, `npm test` at the
   root now runs both workspaces, and #23's error boundary is finally exercised rather than
   merely compiled. 17 specs across the boundary and the axios interceptor.
+- **`@types/node` alignment — #8**, closing the last half-done wave-1 item. Both workspaces are
+  on `^22`, matching `.nvmrc`. It also **disproved this document**: the explicit `types` array
+  is required by TypeScript's current defaults, not by any hoisting quirk here — see #8.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -71,7 +74,7 @@ too, blank = not re-checked.
 | 5   | W1 · P0 Build/DX  | Root Jest config for the monorepo                         | ✅     | ▲     |
 | 6   | W1 · P1 Infra     | Docker multi-stage images + compose                       | ⬜     | ▽     |
 | 7   | W1 · P1 Infra     | GitHub Actions CI                                         | ✅     | ▲     |
-| 8   | W1 · P1 Infra     | ~~Pin Node version~~, align `@types/node` (half done)     | ⬜     | ✗     |
+| 8   | W1 · P1 Infra     | Pin Node version, align `@types/node`                     | ✅     | ✗     |
 | 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                    | ⬜     | ▽     |
 | 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`               | ⬜     | ▽     |
 | 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                   | ⬜     | ▲     |
@@ -322,7 +325,7 @@ the build to check CI would notice:
 emitted nothing (#4); a clean CI checkout cannot reproduce that, but the assertion is one line
 and the failure mode is silent. **Effort:** S.
 
-### 8. Pin the Node version and align `@types/node` — half done
+### 8. Pin the Node version and align `@types/node` — ✅ done 2026-08-08
 
 **Problem.** Nest 11 needs Node ≥ 20; nothing records the expected version. `@types/node`
 is also skewed (`^22` in backend vs `^24` in frontend).
@@ -330,12 +333,30 @@ is also skewed (`^22` in backend vs `^24` in frontend).
 **Done 2026-08-03:** root `engines: { "node": ">=20" }` and a `.nvmrc` pinning `22`, which CI
 reads via `node-version-file` so the version lives in exactly one place.
 
-**Still open — and it costs more than tidiness.** The `@types/node` skew is why npm cannot
-hoist that package, so it keeps a backend-local `node_modules/@types` containing only `node`.
-That local directory shadows the hoisted `@types`, and TypeScript 7 then fails to discover
-`@types/jest` at all. Aligning the majors removes the cause; until then
-`backend/tsconfig.json` compensates with an explicit `types` array. **Effort:** XS, plus
-whatever a `@types/node` major bump surfaces on the backend.
+**Done 2026-08-08:** the frontend moved from `^24.6.0` **down** to `^22.10.7`. Down, not up —
+`.nvmrc` and `engines` both say Node 22, and types describing a runtime the project does not
+run on are the wrong direction. One `@types/node` (22.20.1) now sits hoisted at the root and
+both workspace-local copies are gone.
+
+**A stale lockfile hides the fix.** Editing the version and running `npm install` changed
+nothing visible: the root position was still held by a `peer: true` `@types/node@24` left over
+from the old resolution, with *both* workspaces now carrying local copies — briefly three
+copies instead of two. `npm dedupe` is what collapsed them. Check the result on disk
+(`node_modules/@types/node/package.json`), not in the manifests.
+
+**The claim this entry made about `types` was wrong, and the correction is the more valuable
+half.** Alignment does **not** remove the need for the explicit `types` array in
+`backend/tsconfig.json`, and shadowing was never the cause. Modern TypeScript does not
+auto-include `@types` at all: `getAutomaticTypeDirectiveNames` returns `options.types ?? []`,
+so an absent `types` includes **nothing**, and the old behaviour is now spelled
+`"types": ["*"]`. Verified by removing the array (31 errors), then by pointing `typeRoots`
+straight at the directory holding `@types/jest` (same 31 errors — `typeRoots` only selects
+where the wildcard looks). The array is correct as written and must stay.
+
+**Why it read as a hoisting problem for so long:** the types that still appear without the
+array arrive transitively, pulled in by `/// <reference types="node" />` inside other
+declaration files. So `node` and `express` resolve while `jest` — which nothing references —
+does not, and the gap looks like a discovery bug that varies by package. **Effort:** XS.
 
 ---
 
@@ -997,13 +1018,14 @@ mean "never".
 5. **Frontend hardening: #22, #23, #24** (2026-08-05). Surfaced #39.
 6. **#39 — a frontend test runner** (2026-08-08). Closes the pass above: CI's `npm test` now
    covers both workspaces instead of looking like it covered both while running one.
+7. **#8 — `@types/node` alignment** (2026-08-08). The last half-done wave-1 item, and it
+   retired a wrong diagnosis this backlog had been repeating.
 
 ### Next
 
-1. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
-   removes the workspace-shadowing that forced an explicit `types` array), then the
-   secrets-manager path. #6 (Docker) is no longer part of this step — see the wave-3
-   corrections.
+1. **Infra: #35, then #34** — the deploy-build fix, then the secrets-manager path. #8 is done;
+   note that it did **not** remove the explicit `types` array, which is required regardless.
+   #6 (Docker) is no longer part of this step — see the wave-3 corrections.
 2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
@@ -1020,8 +1042,10 @@ six passes above. Fold in everything this document has accumulated:
   `warn`-severity rules unless `--max-warnings 0` is set (#7) · a fixing linter in CI that
   repairs the defect and reports success (#7) · `jest --listTests` succeeding while `jest`
   fails, because listing loads no config (#5) · three files that must encode the build output
-  layout identically (#1) · workspace-hoisted `@types` becoming invisible when one package
-  stays workspace-local (#8) · a `.d.ts` cannot hold the generator's runtime `Constants`
+  layout identically (#1) · an omitted `types` array including **no** `@types` rather than all
+  of them, while transitively-referenced ones still load and disguise the gap (#8) · a
+  lockfile that keeps a superseded transitive copy until `npm dedupe`, so the manifest and the
+  installed tree disagree (#8) · a `.d.ts` cannot hold the generator's runtime `Constants`
   export — `TS1254` (#1) · `npx tsc -v` at the root reporting a version nothing compiles with ·
   a test runner whose config import is valid to the type-checker and fatal at config-load time,
   and a worker-pool timeout that only ever fires on a cold cache — i.e. only in CI (#39).

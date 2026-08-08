@@ -69,10 +69,15 @@ outside the root), `entryFile` in `backend/nest-cli.json`, and `start:prod` in
 with "Cannot find module".
 
 **`types` in `backend/tsconfig.json` is an explicit list, so a new `@types/*` package is
-invisible until it is added there.** It has to be explicit: the two workspaces pin different
-`@types/node` majors, so npm keeps a backend-local `node_modules/@types` that shadows the
-hoisted ones, and automatic discovery then misses `@types/jest` entirely under TypeScript 7.
-A `typeRoots` naming both directories does **not** fix it.
+invisible until it is added there — and deleting the list does not restore discovery.**
+Modern TypeScript no longer auto-includes `@types`: with `types` absent the compiler includes
+**nothing**, and the old "everything visible" behaviour is now spelled `"types": ["*"]`. So
+removing the line does not widen the type set, it empties it — the specs fail with "Cannot
+find name 'describe'" while `@types/jest` sits correctly installed at the repo root. A
+`typeRoots` pointing straight at that directory does **not** help either; `typeRoots` only
+selects where the wildcard looks. Verified 2026-08-08 on TypeScript 6.0.3. The types that do
+appear without the list arrive transitively, via `/// <reference types="node" />` inside other
+declaration files, which makes the gap look arbitrary.
 
 **Pin TypeScript to the 6.x line — `latest` on npm is 7.x and this stack cannot build with
 it.** TypeScript 7 ships only the `tsc` binary, with no programmatic Compiler API; `nest build`

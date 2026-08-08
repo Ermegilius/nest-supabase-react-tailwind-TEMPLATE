@@ -22,12 +22,13 @@
       "@src/*": ["./src/*"]
     },
 
-    // Must be listed explicitly. Under TypeScript 7, automatic @types discovery does not pick
-    // up packages npm workspaces hoisted to the repo root (@types/jest lives there, while
-    // @types/node stays backend-local because the two workspaces pin different majors), and
-    // every spec file fails with "Cannot find name 'describe'". A `typeRoots` naming both
-    // directories was tried and did NOT fix it; this did, on 5.9.3 and 7.0.2 alike.
-    // Trade-off: automatic inclusion is now off, so a new @types package must be added here.
+    // Mandatory, and NOT a workaround for anything about this repo's layout. Modern
+    // TypeScript no longer auto-includes @types packages: with `types` absent it includes
+    // *nothing*, and the old "include everything visible" behaviour is now spelled
+    // `"types": ["*"]`. Deleting this line does not fall back to discovery — it silently
+    // drops every global type, and the specs fail with "Cannot find name 'describe'".
+    // `typeRoots` cannot substitute: it only selects where the wildcard looks.
+    // Consequence: a new @types package is invisible until it is added here.
     "types": ["node", "jest", "express"],
 
     // Deliberately NOT `incremental`. nest-cli.json sets `deleteOutDir: true`, which wipes
