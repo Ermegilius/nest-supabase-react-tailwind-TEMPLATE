@@ -1,4 +1,10 @@
-import { defineConfig, loadEnv } from "vite";
+// `defineConfig` comes from vitest/config, not vite: it is the same function widened with the
+// `test` block below. Importing it from "vite" makes that block a type error, and splitting the
+// test settings into a separate vitest.config.ts would silently drop every plugin and alias here.
+// `loadEnv` still comes from vite — vitest 4 stopped re-exporting vite's other helpers, and
+// taking it from vitest/config fails at config-load time, not at type-check time.
+import { defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 import path from "path";
@@ -52,5 +58,23 @@ export default defineConfig(({ mode }) => {
       },
     },
     envDir: "../",
+    test: {
+      // jsdom, because every first spec here touches the DOM or a browser global.
+      environment: "jsdom",
+      setupFiles: ["./src/test/setup.ts"],
+      include: ["src/**/*.{test,spec}.{ts,tsx}"],
+      // No `globals: true` — specs import `describe`/`it`/`expect`/`vi` from "vitest"
+      // explicitly, so nothing has to be added to the `types` array of tsconfig.app.json.
+      // The cost is that Testing Library's auto-cleanup does not self-register; setup.ts
+      // registers it by hand.
+      restoreMocks: true,
+      // Threads, not the default `forks`. Spawning a child process per worker and standing
+      // jsdom up inside it is slow enough on a cold cache to exceed vitest's
+      // wait-for-worker timeout — observed as `[vitest-pool]: Timeout waiting for worker to
+      // respond`, with `Test Files no tests` and a non-zero exit. It reproduces only on a
+      // cold run, which is every CI run and no local re-run, so the flake would land in CI
+      // and be unreproducible on the machine that has to fix it.
+      pool: "threads",
+    },
   };
 });

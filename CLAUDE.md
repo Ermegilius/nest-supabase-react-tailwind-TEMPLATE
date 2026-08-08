@@ -18,9 +18,10 @@ npm workspaces monorepo, two workspaces plus a shared type directory.
 | `common/` | Supabase generated types, shared by both via the `@common/*` path alias |
 | Data | Supabase JS client on both sides; no ORM, no migrations directory |
 
-There is **no state-management library** and **no test suite beyond a default spec** —
-`backend/src/modules/app/app.controller.spec.ts` and `backend/test/app.e2e-spec.ts` are the
-Nest scaffolding defaults.
+There is **no state-management library**. Both workspaces are tested: jest on the backend
+(the Nest scaffolding defaults plus `supabase-auth.guard.spec.ts`, the surface #21 says to
+cover first), vitest + Testing Library on the frontend (`ErrorBoundary.test.tsx` and
+`api/axios.test.ts`). The two runners are deliberate, not drift — see Landmines.
 
 ## Commands that work
 
@@ -33,7 +34,8 @@ Run from the repo root unless noted.
 | `npm run build` | — |
 | `npm run lint:ci` — what CI runs: lint + type-check, both workspaces | assuming `npm run lint` alone gates anything; several backend rules are `warn`, and only `--max-warnings 0` makes those fail |
 | `npm run lint:fix` to auto-fix | expecting `npm run lint` to fix anything — it is check-only on purpose, so CI cannot repair a problem and call it success |
-| `npm test` or `npx jest` from the root — `jest.config.js` delegates to the backend | — |
+| `npm test` from the root — backend (jest) **and** frontend (vitest) | `npx jest` from the root when you mean the whole suite — it delegates to the backend only |
+| `npm run test:frontend`, or `test:frontend:watch` while working on a component | `vitest` from the repo root — the config it needs is `frontend/vite.config.ts` |
 | `npm run test:backend:e2e` | pointing `.env.test` at a shared database — `backend/test/global-setup.ts` refuses any non-local Supabase host |
 | `npm run openapi:generate` → `backend/openapi.json` (gitignored) | committing that file — a stale schema is the drift this was adopted to prevent |
 | `npm run generate:types` after editing the `--project-id` placeholder | running it as-shipped — the script contains a literal `<your-project-id>` |
@@ -117,11 +119,18 @@ global limits — override a tier by its name.
 transformer. Switch the backend to plain `tsc` and the plugin stops running: the build stays
 green and the generated schema quietly loses its inferred types and validation constraints.
 
-**`npm test` covers the backend only — the frontend has no test runner at all.** There is no
-`test` script in `frontend/package.json` and no vitest; the root `jest.config.js` delegates to
-the backend workspace. So a green CI run says nothing about any React code, including the
-error boundary and the axios interceptor. Do not read "tests pass" as "the frontend works".
-Plan item #39.
+**`npx jest` from the root runs the backend only — it is not the whole suite.** The two
+workspaces use different runners: jest for the backend, vitest for the frontend (it reuses
+`frontend/vite.config.ts`, so the `@common`/`@src` aliases need no second resolver). The root
+`jest.config.js` delegates to the backend workspace and will not run a single frontend spec.
+`npm test` at the root runs both, and that is the command CI uses — do not narrow it back.
+
+**The frontend's vitest block lives in `frontend/vite.config.ts`, and `defineConfig` there
+must come from `vitest/config`.** It is the same function widened with the `test` key;
+importing it from `vite` makes that block a type error. `loadEnv` still comes from `vite` —
+vitest 4 no longer re-exports it, and taking it from `vitest/config` fails at config-load
+time rather than at type-check. Splitting the test settings into a separate
+`vitest.config.ts` would silently drop every plugin and alias declared here.
 
 **Providers must stay mounted while their children are.** `AuthProvider` and `ThemeProvider`
 memoise their value and callbacks; do not add an early `return <Spinner/>` above the Provider

@@ -8,7 +8,7 @@
     "backend"
   ],
   "scripts": {
-    "test": "jest",
+    "test": "npm run test:backend && npm run test:frontend",
     "start:backend": "npm --workspace backend run start",
     "start:backend:dev": "npm --workspace backend run start:dev",
     "start:backend:debug": "npm --workspace backend run start:debug",
@@ -23,6 +23,8 @@
     "build:frontend": "npm --workspace frontend run build",
     "lint:frontend": "npm --workspace frontend run lint",
     "preview:frontend": "npm --workspace frontend run preview",
+    "test:frontend": "npm --workspace frontend run test",
+    "test:frontend:watch": "npm --workspace frontend run test:watch",
     "dev": "concurrently -n \"backend,frontend\" -c \"blue,magenta\" \"npm run start:backend:dev\" \"npm run start:frontend\"",
     "start": "npm run dev",
     "build": "npm run build:backend && npm run build:frontend",

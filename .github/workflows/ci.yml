@@ -32,6 +32,9 @@ jobs:
       # repairs the problem in a throwaway checkout and reports success.
       - run: npm run lint:ci
 
+      # Both workspaces: jest for the backend, vitest for the frontend. Until the frontend
+      # runner existed this step covered exactly half the repo while looking like it covered
+      # all of it — do not narrow it back to `npx jest`.
       - run: npm test
 
       # Build last: it is the slowest step and the one the others usually predict.

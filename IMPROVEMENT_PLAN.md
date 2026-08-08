@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**16 done · 23 open · 39 total** (as of 2026-08-05). `✅` = done · `⬜` = open. Flip an
+**17 done · 22 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in five passes:
+Landed so far, in six passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -46,6 +46,9 @@ Landed so far, in five passes:
 - **Frontend hardening — #22, #23, #24.** Contexts memoised, two error boundaries, every route
   lazily loaded. This pass surfaced **#39**: the frontend has no test runner, so #23 shipped
   verified by compilation only.
+- **A frontend test runner — #39.** Vitest + Testing Library on the frontend, `npm test` at the
+  root now runs both workspaces, and #23's error boundary is finally exercised rather than
+  merely compiled. 17 specs across the boundary and the axios interceptor.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -99,7 +102,7 @@ too, blank = not re-checked.
 | 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
-| 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ⬜     |       |
+| 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ✅     |       |
 
 ---
 
@@ -621,8 +624,9 @@ outside the providers (so a provider that throws is still caught — the router-
 sits below them and cannot see that), and once inside `AppRouter` keyed by `pathname`, so a
 crashed page clears itself on navigation.
 
-**Not verified at runtime.** The frontend has no test runner at all, so this was confirmed by
-compilation and build only — its catch/reset behaviour is unexercised. See #39.
+**Now verified at runtime** (2026-08-08, with #39). It shipped confirmed by compilation only;
+`frontend/src/components/ErrorBoundary.test.tsx` now covers all six behaviours, including the
+reset-on-`resetKey` path that is the reason for the second, route-keyed mount.
 
 **Problem.** The wave-2 project shipped for months with zero error boundaries — any render error
 anywhere produced a blank white screen.
@@ -909,7 +913,40 @@ that makes a doc actively misleading. **Effort:** XS.
 
 ## Wave 4 — found while implementing the backlog
 
-### 39. The frontend has no test runner
+### 39. The frontend has no test runner — ✅ done 2026-08-08
+
+**Landed as described:** vitest reusing `frontend/vite.config.ts`, `@testing-library/react` +
+`jsdom`, `test` / `test:watch` in the frontend, aggregated at the root, and a root `npm test`
+that runs **both** workspaces — which is what CI already invoked, so CI went from covering half
+the repo to covering it without a workflow change. 17 specs: the six behaviours of #23's error
+boundary (including reset-on-`resetKey`, the reason that item existed) and eleven over
+`getAuthToken` and the axios interceptors — the 60-second refresh window, a malformed token
+treated as expired rather than thrown, retry-once on 401, the `?reason=session-expired`
+redirect, and the `errorCode` channel from #19.
+
+**Four things this cost that the entry did not predict**, all of them silent:
+
+- **`defineConfig` must be imported from `vitest/config`, `loadEnv` from `vite`.** The first is
+  the same function widened with the `test` key — from `vite` it is a type error. The second is
+  the trap: vitest 4 stopped re-exporting vite's other helpers, so taking `loadEnv` from
+  `vitest/config` fails at _config-load_ time, which `type-check` cannot see.
+- **A separate `vitest.config.ts` would have silently dropped every plugin and alias.** The test
+  block belongs in the existing vite config, which is the whole reason vitest was chosen over
+  jest here.
+- **`globals: false` disables Testing Library's auto-cleanup.** It self-registers only under
+  `globals: true`. Without an explicit `afterEach(cleanup)` in the setup file, rendered trees
+  accumulate in one document and `getBy*` fails with "found multiple elements" — in whichever
+  spec happens to run _second_, never the one at fault.
+- **The default `forks` pool times out on a cold cache.** Observed exactly once, on the first
+  run after install: `[vitest-pool]: Timeout waiting for worker to respond`, `Test Files no
+  tests`, non-zero exit. Every re-run passed in 8s, so it is unreproducible on the machine that
+  would have to fix it — and a cold cache is the state of every CI run. Pinned `pool: "threads"`,
+  which was also ~40% faster cold.
+
+**One React behaviour worth knowing before writing a boundary spec:** React re-renders a
+throwing subtree a second time, synchronously, before handing the error to the boundary. A
+"throw on the first render only" component therefore recovers on that internal retry and never
+reaches the fallback — the spec has to control the throwing from outside the component.
 
 **Problem.** `frontend/package.json` declares no test script and no runner. The backend has
 Jest, `jest.config.js` at the root delegates to it, and CI runs `npm test` — so the pipeline
@@ -935,7 +972,7 @@ first test against code designed without testability in mind — cheap now, a pr
 
 ## Suggested order
 
-Three passes are done. What remains is ordered by the same principle wave 3 established: the
+Six passes are done. What remains is ordered by the same principle wave 3 established: the
 items the field validated come first, and the ones the field shows do **not** get fixed later
 (#21, #28) come before anything optional, because "we'll do it in the project" is now known to
 mean "never".
@@ -955,22 +992,24 @@ mean "never".
 3. **Security baseline: #15, #16, #18, #19** (2026-08-05). One hardening pass; every item
    field-validated. #32 was in this pass on paper and was dropped from it: there is no
    scheduler to gate.
+4. **The two that never get fixed downstream: #21, #28** (2026-08-05) — done before anything
+   optional precisely because wave 3 showed they do not get done later.
+5. **Frontend hardening: #22, #23, #24** (2026-08-05). Surfaced #39.
+6. **#39 — a frontend test runner** (2026-08-08). Closes the pass above: CI's `npm test` now
+   covers both workspaces instead of looking like it covered both while running one.
 
 ### Next
 
-1. **#39 — a frontend test runner.** Promoted to first because it is now the largest hole in
-   the pipeline: CI runs `npm test` and covers only the backend. Landing #22–#24 without it
-   means three pieces of behaviour-critical UI code shipped unexercised.
-2. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
+1. **Infra: #35, #8, #34** — the deploy-build fix, then the `@types/node` alignment (which also
    removes the workspace-shadowing that forced an explicit `types` array), then the
    secrets-manager path. #6 (Docker) is no longer part of this step — see the wave-3
    corrections.
-3. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
+2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
 
 **#13 (gotchas doc) stays the highest-leverage meta item**, and its backlog grew during the
-three passes above. Fold in everything this document has accumulated:
+six passes above. Fold in everything this document has accumulated:
 
 - _From the field:_ Tailwind layering · ESM-only deps in a CJS build · named-throttler
   overrides · origin trailing slashes · `tsc` not copying runtime assets (#31) ·
@@ -983,7 +1022,9 @@ three passes above. Fold in everything this document has accumulated:
   fails, because listing loads no config (#5) · three files that must encode the build output
   layout identically (#1) · workspace-hoisted `@types` becoming invisible when one package
   stays workspace-local (#8) · a `.d.ts` cannot hold the generator's runtime `Constants`
-  export — `TS1254` (#1) · `npx tsc -v` at the root reporting a version nothing compiles with.
+  export — `TS1254` (#1) · `npx tsc -v` at the root reporting a version nothing compiles with ·
+  a test runner whose config import is valid to the type-checker and fatal at config-load time,
+  and a worker-pool timeout that only ever fires on a cold cache — i.e. only in CI (#39).
 
 Add #38 (`markdownlint`) so that doc's own links cannot rot. The general form of all of this —
 the taxonomy rather than the instances — is worth keeping wherever cross-project lessons live;
