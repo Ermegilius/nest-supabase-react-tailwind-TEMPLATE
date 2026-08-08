@@ -27,9 +27,10 @@ jobs:
       # build cannot resolve types without them.
       - run: npm ci
 
-      # lint:ci = eslint (check-only, no --fix) + tsc --noEmit across both workspaces.
-      # The backend `lint` script deliberately does not carry --fix: a fixing linter in CI
-      # repairs the problem in a throwaway checkout and reports success.
+      # lint:ci = eslint (check-only, no --fix) + tsc --noEmit across both workspaces, then
+      # markdownlint over the docs. None of the three carries --fix: a fixing linter in CI
+      # repairs the problem in a throwaway checkout and reports success. `lint:docs:fix` is
+      # the separate script for local use.
       - run: npm run lint:ci
 
       # Both workspaces: jest for the backend, vitest for the frontend. Until the frontend

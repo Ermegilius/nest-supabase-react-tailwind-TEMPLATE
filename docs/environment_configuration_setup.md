@@ -2,7 +2,8 @@
 
 ## Overview
 
-This document outlines the environment configuration setup, including backend (NestJS) and frontend (Vite) configurations.
+This document outlines the environment configuration setup, including backend (NestJS) and
+frontend (Vite) configurations.
 
 ## Table of Contents
 
@@ -12,8 +13,8 @@ This document outlines the environment configuration setup, including backend (N
 4. [Variable Expansion](#variable-expansion)
 5. [Validation Schema](#validation-schema)
 6. [Cross-Platform Environment Setup](#cross-platform-environment-setup)
-7. [Security Best Practices](#security-best-practices)
-8. [Troubleshooting](#troubleshooting)
+7. [Usage Examples](#usage-examples)
+8. [Additional Resources](#additional-resources)
 
 ---
 
@@ -21,7 +22,7 @@ This document outlines the environment configuration setup, including backend (N
 
 ### File Structure
 
-```
+```text
 root/
 ├── .env.development      # Development environment
 ├── .env.production       # Production environment
@@ -195,7 +196,8 @@ validationOptions: {
 
 ### Using `cross-env`
 
-The project uses `cross-env` to set environment variables in a cross-platform compatible way. This ensures the application works consistently across Windows, macOS, and Linux.
+The project uses `cross-env` to set environment variables in a cross-platform compatible way.
+This ensures the application works consistently across Windows, macOS, and Linux.
 
 #### Why `cross-env`?
 
@@ -238,9 +240,11 @@ The `package.json` defines environment-specific scripts using `cross-env`:
 
 1. **`cross-env NODE_ENV=development`**: Sets the `NODE_ENV` variable
 2. **File Selection**: ConfigModule reads this value and loads the corresponding `.env` file:
+
    ```typescript
    envFilePath: [`../.env.${process.env.NODE_ENV || "development"}`];
    ```
+
 3. **Environment Loading**: The appropriate configuration is loaded based on the environment
 
 ### Running Different Environments

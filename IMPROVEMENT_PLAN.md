@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**21 done · 19 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**22 done · 18 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in ten passes:
+Landed so far, in eleven passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -60,6 +60,8 @@ Landed so far, in ten passes:
   names. Split out of #34 when that item was decided against at template level.
 - **The gotchas doc — #13**, the meta-item this list kept feeding. `docs/monorepo-gotchas.md`
   indexes the accumulated lessons by symptom, and carries the concrete instances only.
+- **Docs linting — #38.** `markdownlint` in `lint:ci`, and it immediately caught a table of
+  contents pointing at two sections that do not exist.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -117,7 +119,7 @@ too, blank = not re-checked.
 | 35  | W3 · P1 Infra     | Deploy must install devDependencies to build              | ✅     | ▲     |
 | 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
-| 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
+| 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ✅     | ▲     |
 | 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ✅     |       |
 | 40  | W4 · Security     | `.gitignore` un-ignores four secret-shaped filenames      | ✅     |       |
 
@@ -354,7 +356,7 @@ both workspace-local copies are gone.
 
 **A stale lockfile hides the fix.** Editing the version and running `npm install` changed
 nothing visible: the root position was still held by a `peer: true` `@types/node@24` left over
-from the old resolution, with *both* workspaces now carrying local copies — briefly three
+from the old resolution, with _both_ workspaces now carrying local copies — briefly three
 copies instead of two. `npm dedupe` is what collapsed them. Check the result on disk
 (`node_modules/@types/node/package.json`), not in the manifests.
 
@@ -429,7 +431,7 @@ for the lesson again.
 
 **Organised by symptom, not by rule, and that is the point.** `CLAUDE.md` already states these
 as rules, and a second file repeating them as rules would be the drift class this repository
-exists to catch. The doc indexes what you *see* — "`nest build` exits 0 and `dist/` is empty",
+exists to catch. The doc indexes what you _see_ — "`nest build` exits 0 and `dist/` is empty",
 "a spec passes alone and fails when run second" — because that is the state the reader is in
 when they need it. `CLAUDE.md` stays authoritative where a rule must be obeyed rather than
 understood, and the doc says so in its own header.
@@ -462,7 +464,8 @@ url-checker did). **Effort:** XS.
 
 The wave-2 project is a multi-tenant booking platform with IoT integrations
 (NestJS + TypeORM + React) that went through a full 9-dimension audit (tenant isolation,
-auth/crypto, schema, error handling, testing, performance, i18n, config, docs drift). The items below are the findings that would have
+auth/crypto, schema, error handling, testing, performance, i18n, config, docs drift). The items
+below are the findings that would have
 been free to prevent at template level. Gotcha-class discoveries here should also land in
 the #13 gotchas doc.
 
@@ -915,9 +918,9 @@ solution-style file with `files: []`), aggregated at the root alongside `type-ch
 passed it as a warning and `type-check` was the step that failed the run. The two checks
 overlap far less than they appear to. **Effort:** XS.
 
-#### 34. Secrets via a secrets manager, not committed `.env` files — ⬜ project-level, not for this template (decided 2026-08-08)
+#### 34. Secrets via a secrets manager — project-level, not for this template
 
-**Decision: this is adopted per project, not shipped here.** A secrets manager is a vendor
+**Decision (2026-08-08): this is adopted per project, not shipped here.** A secrets manager is a vendor
 commitment — Infisical, Doppler, Vault, AWS Secrets Manager, or just the CI provider's secret
 store — and a template that picks one imposes it on every project generated from it, including
 the ones whose entire secret story is three variables in a CI settings page. The item stays open
@@ -956,16 +959,16 @@ was about.** Both are now fixed:
 
 - **`build:prod` was broken as shipped.** It ran `nest build && npm run copy:env`, and
   **`copy:env` does not exist** — `npm run build:prod` dies with `Missing script: "copy:env"`.
-  Nothing in the repo referenced the script, so it was dead *and* broken, and only on the
+  Nothing in the repo referenced the script, so it was dead _and_ broken, and only on the
   production path. Deleted; `build` is the build.
 - **`cross-env` was a devDependency, and `start:prod` is
   `cross-env NODE_ENV=production node dist/main`.** So the very failure class this item
-  describes was already present at the *entry point*, one step past where the item was
+  describes was already present at the _entry point_, one step past where the item was
   looking: a `--omit=dev` install builds nothing and also cannot start. Moved to
   `dependencies`, verified with `npm ls --omit=dev cross-env`.
 
 **The general shape, worth carrying:** "production install" and "production run" are separate
-questions, and a dependency audit that only asks which packages the *build* needs will pass a
+questions, and a dependency audit that only asks which packages the _build_ needs will pass a
 tree whose start command is missing. Check the entry point too.
 
 **Effort:** XS, as predicted — the doc was the cheap part.
@@ -992,15 +995,41 @@ parameter and a query runs unscoped.
 as the carrier for request-scoped tenant identity, populated in the auth guard from #15 and read
 by the data layer. Not for single-tenant apps — it is real complexity. **Effort:** S (doc).
 
-#### 38. Lint the docs
+#### 38. Lint the docs — ✅ done 2026-08-08
 
-**Problem.** This backlog argues repeatedly that docs drift (#14, #28). The wave-2 project has
-~50 markdown docs across its two repos and added `markdownlint` with a `lint:docs` script and a
-`.markdownlint.json` to stop the rot mechanically.
+**Landed as described:** `markdownlint-cli` at the root, `.markdownlint.json`, a `lint:docs`
+script wired into `lint:ci` (so CI picked it up with no workflow change), and a separate
+`lint:docs:fix` — the same check/fix split the ESLint scripts already use, for the reason in #7.
 
-**Change.** `markdownlint-cli` + `.markdownlint.json` + a `lint:docs` script, wired into
-`lint:ci` from #33. Catches broken link fragments and dead relative links — the failure mode
-that makes a doc actively misleading. **Effort:** XS.
+**It found a real one immediately, which is the whole argument for the item.** The table of
+contents in `docs/environment_configuration_setup.md` linked to **"Security Best Practices"**
+and **"Troubleshooting"**, neither of which exists in the document — and it omitted two sections
+that do (`Usage Examples`, `Additional Resources`). A reader following that contents list hits
+nothing and concludes the doc is incomplete rather than mis-indexed. The TOC now matches the
+headings; the missing sections were **not** invented to satisfy the links.
+
+**Correct the expectation this entry set: markdownlint does not check dead relative links.**
+`MD051` validates in-page fragments (`#section`) only. Links to other files, and external URLs,
+are unchecked — that needs a separate link-checker. The item still pays for itself, but not for
+the reason written here.
+
+**Configuration decisions, all deliberate rather than blanket suppressions:**
+
+- `MD013` at **100** columns with `tables: false` and `code_blocks: false`. 100 is the house
+  wrap already in use; tables are exempt because hand-aligning them is wasted effort, and code
+  blocks cannot be rewrapped without changing what they say.
+- `MD024` `siblings_only` — repeating `### Frontend` / `### Backend` under different parents is
+  correct structure, not a defect.
+- `MD049`/`MD050` pinned to explicit styles rather than left on `consistent`, so the rule cannot
+  change its mind based on whichever emphasis happens to appear first in a file.
+
+**The ignore file is load-bearing.** A bare `--ignore node_modules` covers only the **root**
+`node_modules`; this is a workspaces monorepo, so `backend/` and `frontend/` have their own, and
+the first run reported 791 line-length errors inside dependencies' own READMEs. `.markdownlintignore`
+uses `**/node_modules/**`. Without it the lint is pure noise and would be turned off within a week.
+
+**Verified by breaking it on purpose:** a planted `[link](#no-such-section)` made `lint:docs`
+exit 1 naming the file and line; removing it returned to exit 0. **Effort:** XS, as estimated.
 
 ---
 
@@ -1133,6 +1162,8 @@ mean "never".
 8. **#35 — deploy constraints** (2026-08-08). Documented rather than scripted, because there is
    no deploy recipe here to attach to; it paid for itself by exposing two broken prod scripts.
 9. **#40 — the `.gitignore` un-ignore holes** (2026-08-08), split out of #34.
+10. **#13 and #38 — the gotchas doc, then the linter that guards it** (2026-08-08), in that
+    order deliberately: linting an empty docs tree proves nothing.
 
 ### Next
 
@@ -1167,7 +1198,8 @@ is ever rewritten. Anything added to this backlog from now on should land in
   a test runner whose config import is valid to the type-checker and fatal at config-load time,
   and a worker-pool timeout that only ever fires on a cold cache — i.e. only in CI (#39).
 
-The natural follow-up is **#38** (`markdownlint`), so that doc's own links cannot rot.
+**#38** (`markdownlint`) landed the same day, so that doc's own in-page links cannot rot —
+though note it checks fragments only, not links to other files.
 
 **The entries above are deliberately the stack-specific ones.** Their general form — a build
 that reports success having emitted nothing, a check that passes because it examined nothing, an

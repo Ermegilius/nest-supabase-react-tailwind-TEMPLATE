@@ -1,0 +1,8 @@
+# A bare `--ignore node_modules` only covers the ROOT one. This is a workspaces monorepo, so
+# backend/node_modules and frontend/node_modules exist too, and without the globs below the
+# lint reports on dependencies' own README files — noise that no one here can fix.
+**/node_modules/**
+
+# Build output, in case a bundled README lands there.
+**/dist/**
+coverage/

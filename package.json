@@ -39,8 +39,10 @@
     "type-check:backend": "npm --workspace backend run type-check",
     "type-check:frontend": "npm --workspace frontend run type-check",
     "type-check": "npm run type-check:backend && npm run type-check:frontend",
-    "lint:ci": "npm run lint && npm run type-check",
-    "lint:fix": "npm --workspace backend run lint:fix && npm --workspace frontend run lint:fix",
+    "lint:ci": "npm run lint && npm run type-check && npm run lint:docs",
+    "lint:docs": "markdownlint \"**/*.md\"",
+    "lint:docs:fix": "markdownlint \"**/*.md\" --fix",
+    "lint:fix": "npm --workspace backend run lint:fix && npm --workspace frontend run lint:fix && npm run lint:docs:fix",
     "openapi:generate": "npm --workspace backend run openapi:generate"
   },
   "repository": {
@@ -54,7 +56,8 @@
   },
   "homepage": "https://github.com/Ermegilius/nest-supabase-react-tailwind-TEMPLATE#readme",
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "markdownlint-cli": "^0.49.1"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.78.0"

@@ -32,7 +32,8 @@ Run from the repo root unless noted.
 | `npm run dev` — both servers via concurrently | — |
 | `npm run start:backend:dev` (root) or `npm run start:dev` inside `backend/` | `nest start` from the repo root — env resolution breaks, see Landmines |
 | `npm run build` | — |
-| `npm run lint:ci` — what CI runs: lint + type-check, both workspaces | assuming `npm run lint` alone gates anything; several backend rules are `warn`, and only `--max-warnings 0` makes those fail |
+| `npm run lint:ci` — what CI runs: lint + type-check, both workspaces, then `lint:docs` | assuming `npm run lint` alone gates anything; several backend rules are `warn`, and only `--max-warnings 0` makes those fail |
+| `npm run lint:docs` (markdownlint) — it fails the build on a broken in-page link fragment | expecting it to check relative _file_ links or external URLs; it does neither |
 | `npm run lint:fix` to auto-fix | expecting `npm run lint` to fix anything — it is check-only on purpose, so CI cannot repair a problem and call it success |
 | `npm test` from the root — backend (jest) **and** frontend (vitest) | `npx jest` from the root when you mean the whole suite — it delegates to the backend only |
 | `npm run test:frontend`, or `test:frontend:watch` while working on a component | `vitest` from the repo root — the config it needs is `frontend/vite.config.ts` |
@@ -93,7 +94,7 @@ wait — see `IMPROVEMENT_PLAN.md` item #2.
 **Routes are authenticated by default — `@Public()` is the only way out, and every use of it
 needs a reason.** `SupabaseAuthGuard` is registered globally in
 `backend/src/modules/app/app.module.ts`. Adding a controller without thinking about auth
-yields a *protected* route, which is the safe direction; the inverse ships open endpoints.
+yields a _protected_ route, which is the safe direction; the inverse ships open endpoints.
 Today exactly one route is public: the root liveness handler.
 
 **Identity comes from `@CurrentUser()` and nothing else.** Never read a caller's id from a
@@ -111,7 +112,7 @@ user-scoped reads need. (`getClient()` no longer exists — it was the anon clie
 **The post-login OAuth redirect points at a route that does not exist.**
 `frontend/src/context/AuthProvider.tsx` sets `redirectTo: ${window.location.origin}/test-data`,
 but `frontend/src/router/router.tsx` declares no `/test-data` route — only `/`, `/login`,
-`/dashboard`, `/link-1`…`/link-3` and a catch-all. Sign-in currently works *by accident*: the
+`/dashboard`, `/link-1`…`/link-3` and a catch-all. Sign-in currently works _by accident_: the
 catch-all forwards to `/dashboard`. `/test-data` is the **backend** API path. Adding a real
 frontend route by that name silently changes where every login lands.
 
@@ -121,7 +122,7 @@ not exist.** The service declares get-by-id, create, update and delete;
 four 404 at runtime.
 
 **Rate-limit tiers are named (`short` / `medium` / `long`).** A per-route
-`@Throttle({ default: … })` therefore overrides *nothing* and the route silently keeps the
+`@Throttle({ default: … })` therefore overrides _nothing_ and the route silently keeps the
 global limits — override a tier by its name.
 
 **OpenAPI depends on building with `nest build`.** The schema is inferred by the
@@ -148,14 +149,14 @@ to gate on `loading`. Unmounting a Provider while consumers are still mounted pr
 intermittent "useAuth must be used within AuthProvider" crash. Render loading states inside
 the tree.
 
-**Jest sets `NODE_ENV=test` on its own when it is unset**, so a bare `jest` run does *not*
+**Jest sets `NODE_ENV=test` on its own when it is unset**, so a bare `jest` run does _not_
 fall through to `.env.development` as the envFilePath expression suggests. Verified
 2026-08-05 — worth knowing before "fixing" a bug that is not there.
 
 **Env files live at the repo root and are found by a CWD-relative path, from both sides.**
 `backend/src/modules/app/app.module.ts` loads `../.env.${NODE_ENV}` and
-`frontend/vite.config.ts` sets `envDir: "../"` — each resolves "one level up from *its own
-workspace directory*". Both are correct only when the process starts inside `backend/` or
+`frontend/vite.config.ts` sets `envDir: "../"` — each resolves "one level up from _its own
+workspace directory_". Both are correct only when the process starts inside `backend/` or
 `frontend/`. The root scripts use `npm --workspace`, which sets the CWD properly; a hand-run
 `nest start` from the repo root looks for the env file outside the repository. There is no
 plain `.env` — the filename always carries the `NODE_ENV` suffix, and `cross-env` in the
@@ -203,7 +204,7 @@ Vite config is not a fifth declaration — it re-reads `tsconfig.app.json`.
 win and it is not: `backend/nest-cli.json` sets `deleteOutDir: true`, so `dist/` is wiped
 before each build while the `.tsbuildinfo` survives — tsc then concludes nothing changed,
 emits no files, and exits 0. The symptom is a green build with an empty `dist/`, and it only
-appears on the *second* build, so it never shows up in a clean CI run. Observed on 2026-08-03.
+appears on the _second_ build, so it never shows up in a clean CI run. Observed on 2026-08-03.
 
 **Keep `IMPROVEMENT_PLAN.md` in sync when a landmine is actually fixed** — flip the item's
 status there and delete the corresponding entry from this file. A landmine documented here

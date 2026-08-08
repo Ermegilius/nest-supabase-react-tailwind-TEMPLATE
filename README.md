@@ -1,6 +1,9 @@
 # Nest.js + Supabase + React + Tailwind TEMPLATE
 
-This repository serves as a boilerplate/template for building full-stack applications using Nest.js for the backend, Supabase for database and authentication, React with TypeScript for the frontend, and Tailwind CSS for styling. It includes essential configurations, folder structures, and scripts to help you (and me) get started a new project quickly.
+This repository serves as a boilerplate/template for building full-stack applications using
+Nest.js for the backend, Supabase for database and authentication, React with TypeScript for the
+frontend, and Tailwind CSS for styling. It includes essential configurations, folder structures,
+and scripts to help you (and me) get started a new project quickly.
 
 ---
 

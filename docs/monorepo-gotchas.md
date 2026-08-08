@@ -5,8 +5,8 @@ rediscover them. Every entry was observed in this repository, not collected from
 
 **This document is organised by symptom** — what you actually see when you hit the problem —
 because that is the state you are in when you need it. `CLAUDE.md` in the repo root covers much
-of the same ground organised as rules ("do not do X"); it is the better read *before* you change
-something, this one is the better read *after* it breaks. Where a rule has to be obeyed rather
+of the same ground organised as rules ("do not do X"); it is the better read _before_ you change
+something, this one is the better read _after_ it breaks. Where a rule has to be obeyed rather
 than merely understood, `CLAUDE.md` is authoritative.
 
 Nearly every entry below is a case where **the tool reported success**. These are not crashes —
