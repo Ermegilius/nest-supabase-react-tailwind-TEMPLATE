@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**18 done · 21 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**19 done · 20 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in seven passes:
+Landed so far, in eight passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -52,6 +52,9 @@ Landed so far, in seven passes:
 - **`@types/node` alignment — #8**, closing the last half-done wave-1 item. Both workspaces are
   on `^22`, matching `.nvmrc`. It also **disproved this document**: the explicit `types` array
   is required by TypeScript's current defaults, not by any hoisting quirk here — see #8.
+- **Deploy constraints — #35.** `docs/deployment.md`, plus two defects it exposed on the
+  production path: a `build:prod` that called a script which does not exist, and `cross-env`
+  sitting in devDependencies while `start:prod` depends on it.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -101,7 +104,7 @@ too, blank = not re-checked.
 | 32  | W3 · P0 Correct.  | Gate schedulers off outside production                    | ⬜     | ▲     |
 | 33  | W3 · P0 Build/DX  | A `type-check` script, and a `lint:ci` that runs it       | ✅     | ▲     |
 | 34  | W3 · P1 Infra     | Secrets via a secrets manager, not committed `.env` files | ⬜     | ▲     |
-| 35  | W3 · P1 Infra     | Deploy must install devDependencies to build              | ⬜     | ▲     |
+| 35  | W3 · P1 Infra     | Deploy must install devDependencies to build              | ✅     | ▲     |
 | 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
@@ -887,16 +890,30 @@ ship the `.infisical.json`-style config as an opt-in. The migration is mechanica
 scripts are already the single entry point_ — which is the part to get right early.
 **Effort:** S (docs + optional config).
 
-#### 35. The deploy must install devDependencies to build
+#### 35. The deploy must install devDependencies to build — ✅ done 2026-08-08
 
-**Problem.** A production deploy that runs `npm ci --omit=dev` and _then_ builds fails:
-`typescript` and every `@types/*` package are devDependencies. The wave-2 project shipped a
-fix for exactly this. Related trap it also documented: changes to a deploy script that the
-running deploy has already read take effect **one deploy late**.
+**Landed as `docs/deployment.md`**, scoped to the constraints rather than a recipe: there is no
+Dockerfile here (#6 is P2 and unbuilt), and inventing one would be documenting an intention. CI
+already satisfies the build half — it runs a plain `npm ci`.
 
-**Change.** In the Docker/CI recipe (#6/#7), build in a stage that has devDependencies and
-copy only `dist/` + production `node_modules` forward. Note the one-deploy-late trap in the
-deploy doc. **Effort:** XS.
+**Writing it down found two live defects in the deploy path, neither of them the one this item
+was about.** Both are now fixed:
+
+- **`build:prod` was broken as shipped.** It ran `nest build && npm run copy:env`, and
+  **`copy:env` does not exist** — `npm run build:prod` dies with `Missing script: "copy:env"`.
+  Nothing in the repo referenced the script, so it was dead *and* broken, and only on the
+  production path. Deleted; `build` is the build.
+- **`cross-env` was a devDependency, and `start:prod` is
+  `cross-env NODE_ENV=production node dist/main`.** So the very failure class this item
+  describes was already present at the *entry point*, one step past where the item was
+  looking: a `--omit=dev` install builds nothing and also cannot start. Moved to
+  `dependencies`, verified with `npm ls --omit=dev cross-env`.
+
+**The general shape, worth carrying:** "production install" and "production run" are separate
+questions, and a dependency audit that only asks which packages the *build* needs will pass a
+tree whose start command is missing. Check the entry point too.
+
+**Effort:** XS, as predicted — the doc was the cheap part.
 
 #### 36. i18n baseline on both sides, with extraction tooling
 
@@ -1020,12 +1037,13 @@ mean "never".
    covers both workspaces instead of looking like it covered both while running one.
 7. **#8 — `@types/node` alignment** (2026-08-08). The last half-done wave-1 item, and it
    retired a wrong diagnosis this backlog had been repeating.
+8. **#35 — deploy constraints** (2026-08-08). Documented rather than scripted, because there is
+   no deploy recipe here to attach to; it paid for itself by exposing two broken prod scripts.
 
 ### Next
 
-1. **Infra: #35, then #34** — the deploy-build fix, then the secrets-manager path. #8 is done;
-   note that it did **not** remove the explicit `types` array, which is required regardless.
-   #6 (Docker) is no longer part of this step — see the wave-3 corrections.
+1. **#34 — secrets via a secrets manager.** The last of the infra group. #6 (Docker) is not part
+   of it — see the wave-3 corrections.
 2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
