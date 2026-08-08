@@ -45,12 +45,14 @@ CI (`.github/workflows/ci.yml`) runs `npm ci` → `lint:ci` → `test` → `buil
 version from `.nvmrc`, and then asserts `backend/dist/main.js` exists — because the build can
 exit 0 having emitted nothing.
 
-**`npx tsc -v` from the repo root reports 5.9.3, which is not the version your code compiles
-with.** Both workspaces declare TypeScript 6.x and get their own copy under
-`<workspace>/node_modules`; the 5.9.3 at the root is pulled in by `@nestjs/schematics` for its
-own use. Everything that matters — `nest build`, `ts-jest`, `typescript-eslint` — resolves from
-the workspace and gets 6.x. To check a real version, scope it:
-`npx --workspace backend tsc -v`.
+**TypeScript is pinned at the root on purpose, and the pin is load-bearing for the tests.**
+The root `package.json` declares `typescript` as a devDependency so all three positions resolve
+to one hoisted 6.0.3 copy. Without it the root position is filled by whatever transitive
+dependency wins — `@nestjs/schematics` pulls its own — and **ts-jest resolves TypeScript from
+the root, not from `backend/`**. On 2026-08-08 an `npm dedupe` silently moved the root copy from
+5.9.3 to 5.8.3 and every backend spec died with `Debug Failure.` inside ts-jest's transformer.
+Do not remove the root `typescript` entry, and treat any change to it as a change to the test
+toolchain.
 
 `docs/monorepo-gotchas.md` covers much of the Landmines section below, indexed by **symptom**
 rather than by rule — reach for it when something has already broken and the error message does
@@ -67,6 +69,12 @@ directory to the repo root and nests the whole emit (`dist/backend/src/main.js` 
 deletes it again — do not "simplify" that script back to a single redirect, and do not pipe the
 generator straight into a `.d.ts`: its `export const Constants = {…} as const` is a runtime
 value, and an object initializer in a declaration file is `TS1254`.
+
+**A fourth `rootDir` exists for the tests only.** `backend/tsconfig.spec.json` sets
+`rootDir: "."` and is named by the ts-jest transform in `backend/package.json`. It is required:
+ts-jest compiles specs one file at a time, so TypeScript 6 computes the "common source
+directory" as that single file's folder and refuses to emit (`TS5011`). It cannot be solved in
+`tsconfig.json` — `rootDir: ./src` there puts `test/**/*` outside the root (`TS6059`).
 
 **Three files encode the backend output layout and they must move together:** `rootDir` in
 `backend/tsconfig.build.json` (not `tsconfig.json` — pinning it there would put `test/**/*`

@@ -26,7 +26,7 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**22 done · 18 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**23 done · 18 open · 41 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
@@ -93,7 +93,7 @@ too, blank = not re-checked.
 | 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                    | ⬜     | ▽     |
 | 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`               | ⬜     | ▽     |
 | 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                   | ⬜     | ▲     |
-| 12  | W1 · P2 Patterns  | Pre-commit hooks (husky + lint-staged)                    | ⬜     | ✗     |
+| 12  | W1 · P2 Patterns  | Pre-commit hooks — decided against, CI covers it          | ⬜     | ✗     |
 | 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                    | ✅     | ▲     |
 | 14  | W1 · P3 Docs      | README & docs index polish                                | ⬜     | ▲     |
 | 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id`   | ✅     | ▲     |
@@ -122,6 +122,7 @@ too, blank = not re-checked.
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ✅     | ▲     |
 | 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ✅     |       |
 | 40  | W4 · Security     | `.gitignore` un-ignores four secret-shaped filenames      | ✅     |       |
+| 41  | W4 · P0 Tests     | ts-jest compiles with the ROOT TypeScript, not backend/   | ✅     |       |
 
 ---
 
@@ -408,12 +409,19 @@ grid/title.
 **Change.** Ship a baseline `:focus-visible` style, add `eslint-plugin-jsx-a11y` to the
 frontend flat config, and a responsive layout shell. Cheap, raises the floor. **Effort:** S.
 
-### 12. Pre-commit hooks (husky + lint-staged)
+### 12. Pre-commit hooks (husky + lint-staged) — ⬜ decided against 2026-08-08
 
-**Lesson.** Formatting was run manually and is easy to forget.
+**Not doing this.** Husky is overkill for this template: it installs a git hook into every
+generated project, runs on every commit whether or not the author wants it, and is the kind of
+machinery people end up bypassing with `--no-verify` — at which point it is pure friction with
+no guarantee. CI already enforces the same checks at the point that actually matters, and it
+cannot be skipped by a flag.
 
-**Change.** `husky` `pre-commit` → `lint-staged` running Prettier (+ the existing
-`prettier-plugin-tailwindcss`) and ESLint on staged files. **Effort:** S.
+The wave-3 re-read supports this: #12 was never adopted in the field project either.
+
+If a specific project wants it, it adds it there. **The lesson the item was really about** —
+formatting is easy to forget — is answered by `npm run lint:fix` plus a CI gate that fails, not
+by a hook that runs on someone else's machine.
 
 ---
 
@@ -1129,6 +1137,37 @@ old list lacked.
 **Found while scoping #34** (2026-08-08), which claimed the broader "nothing stops a commit" and
 was wrong; this is the narrow, real version of it. Independent of any secrets-manager decision,
 which is why it stayed here when #34 became project-level. **Effort:** XS.
+
+### 41. ts-jest compiles with the root TypeScript, not the backend's — ✅ done 2026-08-08
+
+**Found by a CI failure, and it was self-inflicted.** The `npm dedupe` in #8 moved the
+root-hoisted TypeScript from 5.9.3 to 5.8.3. **ts-jest resolves TypeScript from the root**, not
+from `backend/node_modules` where 6.0.3 lives — so every backend spec started dying with
+`Debug Failure.` inside ts-jest's `hoist-jest` transformer. Nothing in the manifests changed;
+a transitive version moved.
+
+**Why it was not caught for hours: the ts-jest cache.** It lives outside the repo
+(`%TEMP%/jest`) and is not keyed on the toolchain, so the local suite kept reporting
+`9 passed` on cached output while every clean checkout failed. `npx jest --clearCache` reproduced
+it instantly in the working tree. Treat a green local suite after any dependency change as
+unverified until the cache is cleared.
+
+**Fix, and the template is now on one TypeScript everywhere:**
+
+- Root `package.json` declares `typescript` explicitly (`^6.0.3`). All three positions collapse
+  onto a single hoisted 6.0.3 — the workspace-local copies are gone, and `npx tsc -v` at the
+  root finally reports the version the code actually compiles with.
+- Raising the root to 6.0.3 exposed the _real_ blocker, which was never the "5.8 vs 5.9" one:
+  ts-jest compiles specs **one file at a time**, so TypeScript 6 computes the common source
+  directory as that single file's folder and refuses to emit (`TS5011`). Fixed with
+  `backend/tsconfig.spec.json` (`rootDir: "."`), named by the ts-jest transform. It cannot live
+  in `tsconfig.json`: `rootDir: ./src` there puts `test/**/*` outside the root (`TS6059`).
+  The transform uses the documented array form (`["ts-jest", { tsconfig }]`), not the legacy
+  `globals` shape.
+
+**Verified the way it should have been the first time:** a clean tree, `npm ci`, then all four
+CI steps — `lint:ci`, `npm test`, `npm run build`, and the `dist/main.js` assertion — all green
+with cold caches. **Effort:** S.
 
 ## Suggested order
 

@@ -46,9 +46,18 @@ chained into `build`.
 
 ## Types
 
-**`npx tsc -v` at the repo root reports a version nothing compiles with.**
-The root's 5.9.x comes from `@nestjs/schematics` for its own use. Both workspaces declare and
-resolve TypeScript 6.x. Scope the question: `npx --workspace backend tsc -v`.
+**Every backend spec fails with `Debug Failure.` from inside ts-jest.**
+ts-jest resolves TypeScript from the **root** `node_modules`, not from `backend/`. If the root
+copy drifts to a version its transformer dislikes, every suite dies before running a single
+test. The root `package.json` therefore pins `typescript` explicitly, so all three positions
+collapse onto one hoisted copy instead of inheriting whatever a transitive dependency wins.
+An `npm dedupe` once moved that copy from 5.9.3 to 5.8.3 and broke the whole backend suite.
+
+**Every backend spec fails with `TS5011` about the common source directory.**
+ts-jest compiles specs one file at a time, so TypeScript 6 sees a single file and demands an
+explicit `rootDir`. `backend/tsconfig.spec.json` supplies it and the ts-jest transform names it.
+`tsconfig.json` cannot carry the fix — `rootDir: ./src` there pushes `test/**/*` outside the
+root and trades this error for `TS6059`.
 
 **Deleting the `types` array from `backend/tsconfig.json` breaks every spec.**
 It does not fall back to "discover everything" — modern TypeScript auto-includes **nothing**
@@ -79,6 +88,13 @@ initializer is illegal in a declaration file. That is why `npm run generate:type
 redirect into a `.d.ts`.
 
 ## Tests
+
+**The suite passes locally and the identical commit fails in CI.**
+ts-jest caches compiled output outside the repo (`%TEMP%/jest`, `/tmp/jest_*`), and the cache
+survives dependency changes. A toolchain break — a moved TypeScript version, a changed
+transform — keeps passing locally on cached output while every clean checkout fails. This
+happened on 2026-08-08 and the local suite stayed green for hours. Before trusting a green run
+after any dependency or tsconfig change: `npx jest --clearCache`, then run it again.
 
 **`jest --listTests` succeeds and `jest` fails.**
 Listing finds spec files with Jest's default matching without loading any config, so it proves
