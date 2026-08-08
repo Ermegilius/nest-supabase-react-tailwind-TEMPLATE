@@ -26,7 +26,7 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**19 done · 20 open · 39 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**19 done · 21 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
@@ -60,6 +60,11 @@ Landed so far, in eight passes:
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
 either mechanism now would be machinery guarding an absence. They stay open as gotchas to
 apply the day the first email template or cron job appears — see #13.
+
+**#34 is open for a different reason: it was decided against at template level** (2026-08-08).
+A secrets manager is a vendor commitment, and picking one here imposes it on every generated
+project. It stays as guidance for the projects that need it. The narrow, vendor-independent
+piece of it that _is_ this template's problem was split out as **#40**.
 
 **Status means "shipped in the template", not "shipped somewhere".** The wave-3 re-read found
 that the wave-2 project had implemented a large share of these items in _its own_ codebase;
@@ -103,12 +108,13 @@ too, blank = not re-checked.
 | 31  | W3 · P0 Build/DX  | Copy non-TS assets in the build (`tsc` does not)          | ⬜     | ▲     |
 | 32  | W3 · P0 Correct.  | Gate schedulers off outside production                    | ⬜     | ▲     |
 | 33  | W3 · P0 Build/DX  | A `type-check` script, and a `lint:ci` that runs it       | ✅     | ▲     |
-| 34  | W3 · P1 Infra     | Secrets via a secrets manager, not committed `.env` files | ⬜     | ▲     |
+| 34  | W3 · P1 Infra     | Secrets manager — project-level, not for this template    | ⬜     | ▲     |
 | 35  | W3 · P1 Infra     | Deploy must install devDependencies to build              | ✅     | ▲     |
 | 36  | W3 · P2 Patterns  | i18n baseline on both sides, with extraction tooling      | ⬜     | ▲     |
 | 37  | W3 · P2 Patterns  | Request-scoped context (ALS/CLS) for multi-tenant apps    | ⬜     | ▲     |
 | 38  | W3 · P3 Docs      | Lint the docs (`markdownlint`)                            | ⬜     | ▲     |
 | 39  | W4 · P1 Tests     | A frontend test runner — there is none                    | ✅     |       |
+| 40  | W4 · Security     | `.gitignore` un-ignores four secret-shaped filenames      | ⬜     |       |
 
 ---
 
@@ -878,17 +884,35 @@ solution-style file with `files: []`), aggregated at the root alongside `type-ch
 passed it as a warning and `type-check` was the step that failed the run. The two checks
 overlap far less than they appear to. **Effort:** XS.
 
-#### 34. Secrets via a secrets manager, not committed `.env` files
+#### 34. Secrets via a secrets manager, not committed `.env` files — ⬜ project-level, not for this template (decided 2026-08-08)
 
-**Problem.** This template's whole env story is root-level `.env.<NODE_ENV>` files that every
-developer holds a copy of, with no rotation story and nothing stopping one from being
-committed. The wave-2 project moved to **Infisical**, wrapping each script
-(`infisical run --env=dev -- <cmd>`) so no secret ever lands on disk.
+**Decision: this is adopted per project, not shipped here.** A secrets manager is a vendor
+commitment — Infisical, Doppler, Vault, AWS Secrets Manager, or just the CI provider's secret
+store — and a template that picks one imposes it on every project generated from it, including
+the ones whose entire secret story is three variables in a CI settings page. The item stays open
+as guidance, not as work.
 
-**Change.** Keep `.env` files as the zero-config default, but document the wrapper pattern and
-ship the `.infisical.json`-style config as an opt-in. The migration is mechanical _if the
-scripts are already the single entry point_ — which is the part to get right early.
-**Effort:** S (docs + optional config).
+**What makes the migration cheap is already true here**, which is the part worth preserving:
+every root script goes through `npm --workspace <ws> run …`, so the scripts are a single entry
+point and wrapping them (`infisical run --env=dev -- <cmd>`) is a one-layer edit. That is the
+thing the original entry said to get right early; it is right.
+
+**Two corrections to this entry, both measured on 2026-08-08:**
+
+- **"Nothing stopping one from being committed" is false.** `.gitignore` carries `.env` and
+  `.env.*`, and `git check-ignore` confirms `.env.production` / `.env.development` are ignored.
+  The real exposure is narrower and lives in the un-ignore lines — see **#40**.
+- **A secrets manager cannot protect half of these variables.** Of the eight the Joi schema
+  requires, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are compiled into the client
+  bundle and are public by construction — retrievable from any user's devtools. A manager
+  protects the path _up to_ the build, not after it. The genuine secrets are
+  `SUPABASE_DB_PASSWORD` and `SUPABASE_SECRET_KEY_DEFAULT`. Any project adopting this should
+  split "secret" from "public config" first, or it buys a false sense of coverage across all
+  eight.
+
+**Problem (retained for the project that needs it).** Root-level `.env.<NODE_ENV>` files that
+every developer holds a copy of, with no rotation story. The wave-2 project moved to Infisical,
+wrapping each script so no secret ever lands on disk. **Effort:** S, in the project.
 
 #### 35. The deploy must install devDependencies to build — ✅ done 2026-08-08
 
@@ -1008,6 +1032,33 @@ response interceptor branches on `errorCode`.
 **Effort:** S. **Note the ordering trap:** adding a runner after a UI exists means writing the
 first test against code designed without testability in mind — cheap now, a project later.
 
+### 40. `.gitignore` un-ignores four secret-shaped filenames
+
+**Problem.** The env protection is real — `.env` and `.env.*` are ignored, and
+`git check-ignore` confirms `.env.production` and `.env.development` are covered. But the rule
+is followed by un-ignore lines that punch holes in it at exactly the names that sound like they
+hold production credentials. Verified committable on 2026-08-08:
+
+```text
+.env.project · .env.vault · supabase/.env.production · supabase/.env.preview
+```
+
+None of these files exists in the repo, so nothing is leaking today. That is what makes it a
+template defect rather than an incident: the trap is armed for whichever generated project
+creates one of those names, and `git status` will show it as a normal untracked file with no
+warning at all. `.env.production.template` is also committable, which is correct — a template
+of the file is the point.
+
+**Change.** Drop the un-ignore lines for the four names above; keep only the `*.template` and
+`.env.example` exceptions. Anything that genuinely must be committed should carry `.template` /
+`.example` in its name, so the exception list stays a pattern rather than a list of special
+cases. Then re-verify with `git check-ignore -v` in both directions — that the four are ignored
+and the templates are still visible.
+
+**Found while scoping #34** (2026-08-08), which claimed the broader "nothing stops a commit" and
+was wrong; this is the narrow, real version of it. Independent of any secrets-manager decision,
+which is why it stayed here when #34 became project-level. **Effort:** XS.
+
 ## Suggested order
 
 Six passes are done. What remains is ordered by the same principle wave 3 established: the
@@ -1042,8 +1093,11 @@ mean "never".
 
 ### Next
 
-1. **#34 — secrets via a secrets manager.** The last of the infra group. #6 (Docker) is not part
-   of it — see the wave-3 corrections.
+**The infra group is closed.** #35 landed, #8 landed, and #34 was decided against at template
+level — so what remains is no longer a queue with an obvious head.
+
+1. **#40 — the `.gitignore` un-ignore holes.** XS, security-shaped, and the only open item that
+   is a live defect in the template rather than an absent feature.
 2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
