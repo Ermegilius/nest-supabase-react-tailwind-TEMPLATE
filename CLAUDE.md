@@ -51,6 +51,11 @@ own use. Everything that matters — `nest build`, `ts-jest`, `typescript-eslint
 the workspace and gets 6.x. To check a real version, scope it:
 `npx --workspace backend tsc -v`.
 
+`docs/monorepo-gotchas.md` covers much of the Landmines section below, indexed by **symptom**
+rather than by rule — reach for it when something has already broken and the error message does
+not name its cause. This file stays authoritative: where the two overlap, the rule here is the
+one to obey, and a landmine fixed here must be removed from both.
+
 ## Landmines
 
 **`common/` must contain no `.ts` file — only `supabase.types.d.ts`.** A regular `.ts` there is

@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**20 done · 20 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**21 done · 19 open · 40 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in nine passes:
+Landed so far, in ten passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -58,6 +58,8 @@ Landed so far, in nine passes:
 - **Secret-file exposure — #40.** The `.gitignore` exceptions no longer name real files; a
   suffix rule (`!.env*.template`) replaced the list that had un-ignored four secret-shaped
   names. Split out of #34 when that item was decided against at template level.
+- **The gotchas doc — #13**, the meta-item this list kept feeding. `docs/monorepo-gotchas.md`
+  indexes the accumulated lessons by symptom, and carries the concrete instances only.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -90,7 +92,7 @@ too, blank = not re-checked.
 | 10  | W1 · P2 Patterns  | Shared API-contract convention in `common/`               | ⬜     | ▽     |
 | 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                   | ⬜     | ▲     |
 | 12  | W1 · P2 Patterns  | Pre-commit hooks (husky + lint-staged)                    | ⬜     | ✗     |
-| 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                    | ⬜     | ▲     |
+| 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                    | ✅     | ▲     |
 | 14  | W1 · P3 Docs      | README & docs index polish                                | ⬜     | ▲     |
 | 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id`   | ✅     | ▲     |
 | 16  | W2 · Security     | Security headers (helmet) + rate limiting                 | ✅     | ▲     |
@@ -415,12 +417,38 @@ frontend flat config, and a responsive layout shell. Cheap, raises the floor. **
 
 ## P3 — Docs & meta
 
-### 13. A "monorepo gotchas" doc
+### 13. A "monorepo gotchas" doc — ✅ done 2026-08-08
 
-Capture everything above (tsconfig deprecations, the `.d.ts` vs `.ts` nesting, SDK pinning,
-Jest-from-root, the dev-watch incremental race, Docker native-deps, and the fact that build
-tooling often runs from an unexpected CWD) in `docs/` so the next project generated from
-this template doesn't rediscover them. **Effort:** S.
+**Landed as `docs/monorepo-gotchas.md`**, carrying everything this backlog accumulated across
+nine passes: the build section (empty `dist/` on a stale `.tsbuildinfo`, the nested-emit /
+`common/*.ts` chain, the three files that encode the output layout), types, tests, lint/CI,
+env, frontend, deploy, and dependencies — plus a final section for the gotchas that have no
+code to attach to yet (throttler tier names, origin trailing slashes, ESM-only upload deps,
+schedulers in E2E, Docker musl builds), so the first project to add each feature does not pay
+for the lesson again.
+
+**Organised by symptom, not by rule, and that is the point.** `CLAUDE.md` already states these
+as rules, and a second file repeating them as rules would be the drift class this repository
+exists to catch. The doc indexes what you *see* — "`nest build` exits 0 and `dist/` is empty",
+"a spec passes alone and fails when run second" — because that is the state the reader is in
+when they need it. `CLAUDE.md` stays authoritative where a rule must be obeyed rather than
+understood, and the doc says so in its own header.
+
+**Gotchas belong to a layer, and this doc holds exactly one of them.** What ships here is the
+**concrete instance**: this stack, these filenames, this symptom — `common/*.ts` nesting the
+emit, `cross-env` in the wrong dependency block, the throttler's named tiers. The **general
+form** of the same lesson (a build that reports success having emitted nothing; an option whose
+default inverted; a path only production takes) is not this repository's to carry, and stating
+it here as a law would duplicate it into two places that then drift apart. So entries lead with
+what you see and stay specific; where an early draft slipped into an aphorism — "production
+install and production run are different questions" — it was rewritten back into the concrete
+failure it came from.
+
+Every claim was re-verified against the code while writing rather than copied from this
+backlog — `common/` really holds only the `.d.ts`, `rootDir` really lives in
+`tsconfig.build.json`, `.vscode/settings.json` really does not pin the SDK. Nothing turned out
+wrong, but that is why the doc can be trusted rather than merely believed. **Effort:** S, as
+estimated.
 
 ### 14. README & docs index polish
 
@@ -1116,8 +1144,11 @@ the shipped code. What remains is either waiting on a feature class to appear or
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one.
 
-**#13 (gotchas doc) stays the highest-leverage meta item**, and its backlog grew during the
-six passes above. Fold in everything this document has accumulated:
+**#13 (the gotchas doc) landed on 2026-08-08 and absorbed this whole list.** It was the
+highest-leverage meta item precisely because the list below kept growing with every pass; it is
+kept here as the record of what fed the doc, and as the checklist to compare against if the doc
+is ever rewritten. Anything added to this backlog from now on should land in
+`docs/monorepo-gotchas.md` in the same pass, or the two drift.
 
 - _From the field:_ Tailwind layering · ESM-only deps in a CJS build · named-throttler
   overrides · origin trailing slashes · `tsc` not copying runtime assets (#31) ·
@@ -1136,6 +1167,11 @@ six passes above. Fold in everything this document has accumulated:
   a test runner whose config import is valid to the type-checker and fatal at config-load time,
   and a worker-pool timeout that only ever fires on a cold cache — i.e. only in CI (#39).
 
-Add #38 (`markdownlint`) so that doc's own links cannot rot. The general form of all of this —
-the taxonomy rather than the instances — is worth keeping wherever cross-project lessons live;
-the entries above are the ones specific to this stack.
+The natural follow-up is **#38** (`markdownlint`), so that doc's own links cannot rot.
+
+**The entries above are deliberately the stack-specific ones.** Their general form — a build
+that reports success having emitted nothing, a check that passes because it examined nothing, an
+option whose default inverted — is a different layer's concern and is kept wherever
+cross-project lessons live. This backlog and the doc it fed hold the instances: the filenames,
+the flags and the symptoms of _this_ stack. Keeping the law and the instance in one file is how
+they end up contradicting each other.
