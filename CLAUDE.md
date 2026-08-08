@@ -178,12 +178,16 @@ silently defeats `hidden`/`lg:flex` on the same element. Author custom classes i
 
 `README.md` and `docs/` predate the current code in these specific places. Trust the code.
 
+**Re-check this table before trusting it — twice now the code moved to meet the docs rather than
+the reverse.** Two rows were deleted on 2026-08-08 because they had become false: the README's
+project structure lists `.github` and `backend/src/common`, and both now exist (CI landed with
+plan item #7, the guards and filters with #15/#19). A stale accusation here is worse than none,
+because it teaches the reader to distrust a document that is currently correct.
+
 | Claim | Reality |
 | --- | --- |
 | README: "React 18+" | React 19.1.1 |
 | README: "State Management: Redux Toolkit" | not installed; the line carries a TODO comment |
-| README: project structure lists `.github` | no `.github` directory exists — there is no CI |
-| README: backend has `src/common` | it does not; `backend/src` holds only `main.ts` and `modules/` |
 | `docs/environment_configuration_setup.md`: `start:prod` runs `node dist/main` | correct since 2026-08-03 — it was wrong when written, and the code moved to meet it |
 | `.vscode/settings.json` sets `css.customData` to `.vscode/css-custom-data.json` | that file does not exist in the repo |
 
