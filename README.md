@@ -11,23 +11,25 @@ and scripts to help you (and me) get started a new project quickly.
 
 ### Frontend
 
-- **Framework**: React 18+ with TypeScript
-- **State Management**: Redux Toolkit <!-- TODO: to be added soon  -->
-- **Routing**: React Router
-- **Styling**: Tailwind CSS
-- **Build Tool**: Vite
+- **Framework**: React 19.1 with TypeScript
+- **State Management**: none — React Context (`AuthContext`, `ThemeContext`). No Redux; adding a
+  store is a per-project decision
+- **Routing**: React Router 7
+- **Styling**: Tailwind CSS v4, via the `@tailwindcss/vite` plugin (no `tailwind.config.js`)
+- **Build Tool**: Vite 7
+- **Tests**: Vitest + Testing Library
 
 ### Backend
 
-- **Framework**: Nest.js with TypeScript
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth with Google OAuth2
+- **Framework**: Nest.js 11 with TypeScript
+- **Database**: Supabase (PostgreSQL) — no ORM and no migrations directory
+- **Authentication**: Supabase Auth with Google OAuth2, verified by a **global** guard: every
+  route is protected unless it carries `@Public()`
 - **Environment Configuration**: `@nestjs/config` with Joi validation
+- **Tests**: Jest, plus an E2E suite that refuses any non-local database
 
-### APIs
-
-- **Some API**
-- **Some API**
+Both workspaces compile under `strict` on TypeScript **6.x**. The 6.x line is deliberate: npm's
+`latest` is 7.x, which ships no Compiler API and cannot build this stack.
 
 ---
 
@@ -35,12 +37,19 @@ and scripts to help you (and me) get started a new project quickly.
 
 ```bash
 /Root
-  /frontend          # React + Vite frontend
-  /backend           # Nest.js backend
+  /frontend          # React + Vite frontend (npm workspace)
+  /backend           # Nest.js backend (npm workspace)
   /common            # Shared TypeScript types (supabase.types.d.ts)
-  .github            # GitHub configuration
+  /docs              # Setup, deploy and troubleshooting docs — see the index below
+  .github            # GitHub Actions CI
+  .vscode            # Pins the editor's TypeScript to the workspace copy
   .env.development   # Root-level environment variables
 ```
+
+The two workspaces are the only places anything is installed; `common/` is types only. Env files
+live at the **root** and each side finds them one level up from its own directory, so commands
+must run through the root scripts (they set the working directory) rather than by hand from the
+repo root.
 
 ---
 
@@ -48,9 +57,12 @@ and scripts to help you (and me) get started a new project quickly.
 
 ### Prerequisites
 
-- **Node.js** (v16+)
-- **npm** or **yarn**
-- **Supabase Account**
+- **Node.js 22** — the version in `.nvmrc`; `engines` enforces a floor of 20
+- **npm** — the repo is an npm-workspaces monorepo and ships `package-lock.json`; yarn and pnpm
+  resolve the workspaces differently and are untested here
+- **Supabase Account**, with a `test_table` created by hand — the schema is not reproducible
+  from this repo, and both the health check and the sample module query that table by name
+- **VS Code** (optional) — open the **repo root**, so the TypeScript pin in `.vscode/` applies
 
 ### Installation
 
@@ -68,7 +80,11 @@ and scripts to help you (and me) get started a new project quickly.
    ```
 
 3. Set up environment variables:
-   - Copy `.env.example` to `.env.development` and fill in the required values.
+   - Copy `env.example` to `.env.development` and fill in the required values. Note the
+     asymmetry: the committed sample is **dotless**, the file you create is **dotted**. Only
+     dot-prefixed env files are ignored by git, so a real env file that loses its dot is one
+     `git add` away from being committed. The filename also always carries the `NODE_ENV`
+     suffix — there is no plain `.env`, and nothing reads one.
 
 4. Start the development servers:
 
@@ -86,7 +102,10 @@ and scripts to help you (and me) get started a new project quickly.
 
 - **Start Development**: `npm run dev`
 - **Build**: `npm run build`
-- **Lint**: `npm run lint`
+- **Test**: `npm test` — both workspaces. `npx jest` from the root runs the **backend only**
+- **Lint**: `npm run lint` (check-only; `npm run lint:fix` fixes)
+- **Everything CI gates on**: `npm run lint:ci` — lint + type-check for both workspaces, then
+  `markdownlint`. Plain `npm run lint` is weaker than it looks
 - **Clean**: `npm run clean:all`
 
 ### Frontend Scripts
@@ -94,32 +113,57 @@ and scripts to help you (and me) get started a new project quickly.
 - **Start Frontend**: `npm run start:frontend`
 - **Build Frontend**: `npm run build:frontend`
 - **Lint Frontend**: `npm run lint:frontend`
+- **Test Frontend**: `npm run test:frontend` (Vitest; `test:frontend:watch` while working)
 
 ### Backend Scripts
 
 - **Start Backend**: `npm run start:backend:dev`
 - **Build Backend**: `npm run build:backend`
 - **Lint Backend**: `npm run lint:backend`
+- **Test Backend**: `npm run test:backend` (Jest; `test:backend:e2e` for the E2E suite)
+- **Generate the OpenAPI schema**: `npm run openapi:generate` → `backend/openapi.json`, which is
+  gitignored on purpose — regenerate it, do not commit it
+
+### Continuous Integration
+
+`.github/workflows/ci.yml` runs `npm ci` → `lint:ci` → `npm test` → `npm run build` on the Node
+version in `.nvmrc`, then asserts that `backend/dist/main.js` exists — because a build can exit 0
+having emitted nothing.
 
 ---
 
 ## Environment Variables
 
-### Required Variables
+**The authoritative list is the Joi schema** in `backend/src/modules/app/app.module.ts`. It is
+what actually refuses to boot, and `env.example` can drift from it. The table below is that
+schema at the time of writing.
 
-| Variable                    | Description                        |
-| --------------------------- | ---------------------------------- |
-| NODE_ENV                    | Environment mode (`development`)   |
-| PORT                        | Backend server port                |
-| SUPABASE_PROJECT_ID         | Supabase project ID                |
-| SUPABASE_DB_PASSWORD        | Supabase database password         |
-| SUPABASE_URL                | Supabase project URL               |
-| SUPABASE_PUBLISHABLE_KEY    | Supabase public API key            |
-| SUPABASE_SECRET_KEY_DEFAULT | Supabase secret API key (backend)  |
-| VITE_SUPABASE_URL           | Supabase URL for frontend          |
-| VITE_API_URL                | Backend API URL for frontend proxy |
+### Required — the backend will not start without these
 
-Refer to `.env.example` for a complete list of environment variables.
+| Variable                      | Description                          |
+| ----------------------------- | ------------------------------------ |
+| SUPABASE_PROJECT_ID           | Supabase project ID                  |
+| SUPABASE_DB_PASSWORD          | Supabase database password           |
+| SUPABASE_URL                  | Supabase project URL                 |
+| SUPABASE_STORAGE_URL          | Supabase storage URL                 |
+| SUPABASE_PUBLISHABLE_KEY      | Prefix `sb_publishable_` is enforced |
+| SUPABASE_SECRET_KEY_DEFAULT   | Prefix `sb_secret_`; backend only    |
+| VITE_SUPABASE_URL             | Supabase URL for the frontend        |
+| VITE_SUPABASE_PUBLISHABLE_KEY | Publishable key for the frontend     |
+
+### Optional — validated, with a default
+
+| Variable        | Default                     | Description                                |
+| --------------- | --------------------------- | ------------------------------------------ |
+| NODE_ENV        | `development`               | One of `development`, `production`, `test` |
+| PORT            | `3000`                      | Backend server port                        |
+| ALLOWED_ORIGINS | `http://localhost:8000`     | CORS allow-list — see below                |
+| VITE_API_URL    | `http://127.0.0.1:3000/api` | Backend API URL used by the frontend       |
+
+`ALLOWED_ORIGINS` takes no trailing slash: a browser's `Origin` header never carries one, so an
+entry that does matches nothing and the request is rejected with a CORS error that names no
+cause. Unknown variables are allowed through, and all validation errors are reported at once
+rather than one per restart.
 
 ---
 
@@ -146,5 +190,19 @@ Refer to `.env.example` for a complete list of environment variables.
 - **`common/supabase.types.d.ts`**: Shared Supabase types for frontend and backend. Must stay
   declaration-only — a regular `.ts` here nests the backend build output. Regenerate with
   `npm run generate:types`.
+
+---
+
+## Docs
+
+| Doc | Read it when |
+| --- | --- |
+| [`docs/environment_configuration_setup.md`](docs/environment_configuration_setup.md) | Setting the project up for the first time — env files, Supabase keys, how the two sides find their configuration |
+| [`docs/deployment.md`](docs/deployment.md) | Deploying. The production path differs from development at every step, and nothing in CI exercises it |
+| [`docs/monorepo-gotchas.md`](docs/monorepo-gotchas.md) | Something has already broken and the error message does not name its cause — indexed by symptom |
+
+`CLAUDE.md` in the repo root carries the same landmines as rules, for AI coding assistants.
+`IMPROVEMENT_PLAN.md` is this template's own backlog: it describes what has **not** been built
+yet, so read it as a roadmap, not as documentation of the current code.
 
 ---

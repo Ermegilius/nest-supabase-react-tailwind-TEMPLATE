@@ -246,6 +246,14 @@ not add a name-shaped exception; a new environment needs no new line. After any 
 `git check-ignore -v` on concrete filenames in **both** directions — that real env files are
 ignored, and that the placeholders are still visible.
 
+**The committed sample is `env.example`, without a leading dot, and that is deliberate.** Tools
+that hide or block env files key on the dot, so a dotted sample is invisible to some of the
+things that need to read it. The cost is that the dot is what every guard here matches: a real
+env file spelled without one is ignored by neither the rules above nor any other dot-keyed
+protection. The `.gitignore` therefore carries a second, dotless block (`env`, `env.*`, with the
+same two suffix exceptions) so the mistake fails closed. Copy `env.example` **to a dotted name**
+— `.env.development` — and never the reverse.
+
 ---
 
 ## Not yet applicable, but arriving with the feature

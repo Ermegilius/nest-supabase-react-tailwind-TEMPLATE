@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**24 done · 17 open · 41 total** (as of 2026-08-12). `✅` = done · `⬜` = open. Flip an
+**25 done · 16 open · 41 total** (as of 2026-08-12). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in twelve passes:
+Landed so far, in thirteen passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -62,6 +62,10 @@ Landed so far, in twelve passes:
   indexes the accumulated lessons by symptom, and carries the concrete instances only.
 - **Docs linting — #38.** `markdownlint` in `lint:ci`, and it immediately caught a table of
   contents pointing at two sections that do not exist.
+- **README truth-up — #14**, minus its Docker half (blocked by #6). It stopped being a docs
+  chore when the required-variables table turned out to be missing two variables the Joi schema
+  requires. The env sample was renamed `env.example` in the same pass, and the `.gitignore` grew
+  a dotless block so the new spelling still fails closed.
 - **The editor SDK pin — #3.** `.vscode/settings.json` points TypeScript at the workspace copy.
   Cheap, and no longer a matter of luck: with npm's `latest` on 7.x and this stack held on 6.x,
   an unpinned editor disagrees with the build by default rather than by accident.
@@ -98,7 +102,7 @@ too, blank = not re-checked.
 | 11  | W1 · P2 Patterns  | Accessibility & responsiveness baseline                   | ⬜     | ▲     |
 | 12  | W1 · P2 Patterns  | Pre-commit hooks — decided against, CI covers it          | ⬜     | ✗     |
 | 13  | W1 · P3 Docs      | "Monorepo gotchas" doc                                    | ✅     | ▲     |
-| 14  | W1 · P3 Docs      | README & docs index polish                                | ⬜     | ▲     |
+| 14  | W1 · P3 Docs      | README & docs index polish                                | ✅     | ▲     |
 | 15  | W2 · Security     | Backend auth: verify the Supabase JWT, drop `x-user-id`   | ✅     | ▲     |
 | 16  | W2 · Security     | Security headers (helmet) + rate limiting                 | ✅     | ▲     |
 | 17  | W2 · Security     | Uploads: magic-byte content sniffing before the bucket    | ⬜     | ▲     |
@@ -467,7 +471,26 @@ backlog — `common/` really holds only the `.d.ts`, `rootDir` really lives in
 wrong, but that is why the doc can be trusted rather than merely believed. **Effort:** S, as
 estimated.
 
-### 14. README & docs index polish
+### 14. README & docs index polish — ✅ done 2026-08-12, minus the Docker half
+
+**Shipped.** The tech-stack section now matches the code (React 19.1, Router 7, Tailwind v4 via
+the Vite plugin, Vite 7, Nest 11, no state library, both test runners); the placeholder "APIs —
+Some API" block is gone; prerequisites name Node 22 and the hand-created `test_table`; the
+scripts section gained `npm test`, `lint:ci` and `openapi:generate` with the traps that make
+the obvious command weaker than it looks; a CI subsection describes what actually gates; and a
+docs index table points at the three docs by **when to read them**.
+
+**It found a real defect, which is why this was not only cosmetic.** The "Required Variables"
+table was missing `SUPABASE_STORAGE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, both `.required()`
+in the Joi schema — a project following the README would have hit a boot failure the README
+could not explain. The table is now split into required and defaulted, and states that the
+schema, not the sample file, is authoritative.
+
+**Deferred: the Docker run instructions**, because #6 is open. Writing them now would replace
+two false claims with a third. Take this item's remainder with #6.
+
+**Not taken: the screenshot convention.** There are no screenshots, and a convention with no
+instances is a doc describing intentions.
 
 Add run instructions (npm **and** Docker), a screenshot convention, and a docs index table
 in the README (this repo already has a `docs/` folder — formalise the index the way
@@ -1216,13 +1239,18 @@ mean "never".
 
 ### Next
 
-**Every open item is now an absent feature, not a live defect.** The infra group is closed (#35
-and #8 landed, #34 was decided against at template level), and #40 took the last known hole in
-the shipped code. What remains is either waiting on a feature class to appear or is meta-work.
+**The claim that every open item is an absent feature was wrong, and #14 disproved it**
+(2026-08-12): the README's required-variables table was missing two variables the Joi schema
+requires, which is a live defect in shipped software — a clone following it hits a boot failure
+the doc cannot explain. It survived because nobody re-derives a docs item from the code before
+calling it cosmetic. Treat the remaining P3 items as unaudited rather than as known-harmless.
 
-1. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
+1. **#6 — Docker**, now the only item with a dependent waiting on it: #14's run instructions
+   were deferred rather than written against a container setup that does not exist.
+2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
-   UI; #36/#37 only for projects that are localized / multi-tenant from day one.
+   UI; #36/#37 only for projects that are localized / multi-tenant from day one. #9/#10/#11 are
+   optional patterns; #12 was decided against; #34 was decided against at template level.
 
 **#13 (the gotchas doc) landed on 2026-08-08 and absorbed this whole list.** It was the
 highest-leverage meta item precisely because the list below kept growing with every pass; it is
