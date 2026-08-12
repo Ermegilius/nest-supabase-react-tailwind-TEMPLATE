@@ -77,9 +77,25 @@ Pin the 6.x line.
 
 **The editor shows errors the build does not.**
 VS Code ships its own TypeScript, and when it is newer than the workspace's it invents
-deprecations and errors that no build ever sees. This repo does **not** pin the SDK — if you hit
-it, set `"typescript.tsdk": "node_modules/typescript/lib"` in `.vscode/settings.json`, or select
-the workspace version from the status bar.
+deprecations and errors that no build ever sees — the sharper case here, since npm's `latest` is
+7.x and the workspace is deliberately held on 6.x. `.vscode/settings.json` pins
+`js/ts.tsdk.path` to `node_modules/typescript/lib` and prompts you to accept it, so this should
+not arise; if it still does, the prompt was declined once — pick the workspace version from the
+status bar.
+
+**The pin's setting names changed in VS Code 1.121 (May 2026)**, and the old ones are the ones
+every tutorial still shows. `typescript.tsdk` and `typescript.enablePromptUseWorkspaceTsdk`
+became `js/ts.tsdk.path` and `js/ts.tsdk.promptToUseWorkspaceVersion`. The old pair still works,
+so writing it costs only a deprecation squiggle — but it is a squiggle in a file that ships to
+every project cloned from here, and the two pairs cannot both be set without re-raising it. This
+repo uses the new names; on VS Code older than 1.121 they are unknown and the pin silently does
+nothing, so pick the workspace version from the status bar instead of adding the legacy keys
+back.
+
+Both the setting and the TypeScript it points at exist only at the **repo root**:
+`.vscode/` is there, and so is the single hoisted `node_modules/typescript` — neither workspace
+carries its own copy. Open `backend/` or `frontend/` as the folder and the pin is not loaded at
+all, so the editor silently reverts to its bundled compiler. Open the repo root.
 
 **`TS1254` when regenerating Supabase types.**
 The generator emits `export const Constants = {…} as const`, a runtime value, and an object

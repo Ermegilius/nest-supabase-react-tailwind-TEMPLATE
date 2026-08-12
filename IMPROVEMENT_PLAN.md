@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**23 done · 18 open · 41 total** (as of 2026-08-08). `✅` = done · `⬜` = open. Flip an
+**24 done · 17 open · 41 total** (as of 2026-08-12). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in eleven passes:
+Landed so far, in twelve passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -62,6 +62,9 @@ Landed so far, in eleven passes:
   indexes the accumulated lessons by symptom, and carries the concrete instances only.
 - **Docs linting — #38.** `markdownlint` in `lint:ci`, and it immediately caught a table of
   contents pointing at two sections that do not exist.
+- **The editor SDK pin — #3.** `.vscode/settings.json` points TypeScript at the workspace copy.
+  Cheap, and no longer a matter of luck: with npm's `latest` on 7.x and this stack held on 6.x,
+  an unpinned editor disagrees with the build by default rather than by accident.
 
 **#31 and #32 are deliberately not "done" and cannot be**, because the template has nothing
 for them to apply to: there are no non-TS assets under `backend/src` and no scheduler. Adding
@@ -84,7 +87,7 @@ too, blank = not re-checked.
 | --- | ----------------- | --------------------------------------------------------- | ------ | ----- |
 | 1   | W1 · P0 Build/DX  | Flatten the backend `dist/` output; fix `start:prod`      | ✅     | ▲     |
 | 2   | W1 · P0 Build/DX  | Modernize backend tsconfig (`nodenext`, drop `baseUrl`)   | ✅     | ▲     |
-| 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`             | ⬜     | ✗     |
+| 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`             | ✅     | ✗     |
 | 4   | W1 · P0 Build/DX  | Make the build reliable (incremental race)                | ✅     | ▲     |
 | 5   | W1 · P0 Build/DX  | Root Jest config for the monorepo                         | ✅     | ▲     |
 | 6   | W1 · P1 Infra     | Docker multi-stage images + compose                       | ⬜     | ▽     |
@@ -237,24 +240,28 @@ to the tsconfig, and Vite resolves the same aliases independently via `resolve.a
 Use the `node:` protocol for built-ins (`import { randomUUID } from 'node:crypto'`).
 **Effort:** S.
 
-### 3. Pin the workspace TypeScript SDK in `.vscode/settings.json`
+### 3. Pin the workspace TypeScript SDK in `.vscode/settings.json` — ✅ done 2026-08-12
 
 **Problem.** VS Code ships its own TypeScript; when it is newer than the project's, it
 raises phantom deprecation/errors the actual build never sees (we lost real time to a
-bundled TS 6.x vs workspace 5.9.x mismatch). The current `.vscode/settings.json` only sets
-CSS-lint options — it does **not** pin the SDK.
+bundled TS 6.x vs workspace 5.9.x mismatch). The `.vscode/settings.json` shipped here only set
+CSS-lint options — it did **not** pin the SDK.
 
-**Change.**
+**Shipped.** `js/ts.tsdk.path` = `node_modules/typescript/lib` plus
+`js/ts.tsdk.promptToUseWorkspaceVersion` — **not** the `typescript.*` names this item's original
+snippet carried, which VS Code 1.121 (May 2026) deprecated in favour of the `js/ts.` prefix.
+They still work, and they mark themselves deprecated in the editor of anyone who clones this
+template. The mismatch this guards against is now the
+_default_ state rather than an unlucky one: npm's `latest` is 7.x while this stack is held on
+6.x (#2), so any editor tracking a recent TypeScript disagrees with the build until the pin
+takes effect.
 
-```jsonc
-{
-  "typescript.tsdk": "node_modules/typescript/lib",
-  "typescript.enablePromptUseWorkspaceTsdk": true,
-}
-```
-
-Note: in a multi-root window the status-bar TS/Jest stats mix projects — prefer opening a
-generated project as its own folder. **Effort:** XS.
+Both halves of the pin exist only at the repo root — `.vscode/` is there, and the single
+hoisted `node_modules/typescript` is too, since neither workspace carries its own copy. Opening
+`backend/` or `frontend/` as the folder loads no settings file at all and the editor reverts to
+its bundled compiler silently; likewise a multi-root window mixes the status-bar TS/Jest stats
+across projects. Open a generated project at its own root. Recorded in
+`docs/monorepo-gotchas.md` under "The editor shows errors the build does not".
 
 ### 4. Make the build reliable (the incremental race) — ✅ done 2026-08-03
 
@@ -1203,6 +1210,9 @@ mean "never".
 9. **#40 — the `.gitignore` un-ignore holes** (2026-08-08), split out of #34.
 10. **#13 and #38 — the gotchas doc, then the linter that guards it** (2026-08-08), in that
     order deliberately: linting an empty docs tree proves nothing.
+11. **#3 — the editor's TypeScript SDK pin** (2026-08-12), after a full green audit of the
+    previous pass. It updated the gotchas doc in the same commit, which is the rule #13 set:
+    that doc had told the reader this repo does _not_ pin the SDK.
 
 ### Next
 
