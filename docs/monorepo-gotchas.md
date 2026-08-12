@@ -254,6 +254,39 @@ protection. The `.gitignore` therefore carries a second, dotless block (`env`, `
 same two suffix exceptions) so the mistake fails closed. Copy `env.example` **to a dotted name**
 — `.env.development` — and never the reverse.
 
+## Containers
+
+Every entry here was found by building and running the stack on 2026-08-12, not by reading docs.
+None of them fails the build on its own.
+
+**`VITE_*` variables are compiled into the bundle, so they are build arguments.** Passing them as
+runtime environment to the nginx container does nothing — the values were fixed when the bundle
+was produced. Verified by building with a marker value and finding it verbatim in
+`dist/assets/`. An unset one arrives as an **empty string**, so the build succeeds and ships a
+client configured with nothing; `frontend/Dockerfile` refuses to build on an empty value.
+
+**Exporting a variable in your shell does not put it inside a container.** Compose reads the
+shell only to interpolate `docker-compose.yml`; the container receives what that file lists under
+`environment` or `env_file`. A stack that runs locally but dies in compose with "Config
+validation error" is almost always this. The bare `- NAME` form passes a host value through when
+set and injects nothing when unset, so it does not clobber `env_file`.
+
+**Do not guard a build argument with `${VAR:?message}` in compose.** Interpolation runs over the
+whole file on _every_ subcommand, so that guard makes `docker compose ps` and `logs` fail too.
+Put the refusal in the Dockerfile, where it fires only during the build that needs the value.
+
+**`location /api/` does not match a request for `/api`.** The backend's liveness route is `/api`
+exactly; with a trailing slash on the location that request falls through to the SPA block and
+answers 301, while every deeper path proxies correctly — so the mistake looks like a working
+proxy. Use `location /api` and keep `proxy_pass http://backend:3000;` without a trailing path, or
+the prefix is stripped and everything 404s.
+
+**The container's working directory is part of the configuration contract.** `app.module.ts`
+resolves `../.env.${NODE_ENV}` against the process CWD, so the runtime stage sets
+`WORKDIR /app/backend` to reproduce the layout the app expects. No env file ships in the image:
+`@nestjs/config` tolerates its absence and Joi validates `process.env`, confirmed by booting the
+image with no file present.
+
 ---
 
 ## Not yet applicable, but arriving with the feature
@@ -273,6 +306,8 @@ feature does not pay for the lesson again.
 - **Schedulers.** Register `ScheduleModule.forRoot()` behind a predicate rather than
   unconditionally. An E2E run loads the whole `AppModule` and will otherwise start real cron jobs
   against whatever database the test environment points at.
-- **Docker.** Native build dependencies (Rollup, Tailwind-oxide, esbuild) on alpine/musl: if a
-  build fails on a `*-linux-x64-musl` package, regenerate the lockfile on Linux or use
-  `npm install` in the build stage.
+- **Alpine build images.** The images here build on `node:22-bookworm-slim` rather than alpine,
+  which sidesteps the musl question entirely rather than answering it. If you switch a build
+  stage to alpine and it fails on a `*-linux-x64-musl` package, regenerate the lockfile on Linux
+  or use `npm install` in that stage. The runtime image for the frontend is `nginx:alpine` and
+  is unaffected — it compiles nothing.

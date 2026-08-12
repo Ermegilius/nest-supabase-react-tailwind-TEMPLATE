@@ -132,6 +132,37 @@ having emitted nothing.
 
 ---
 
+## Running in containers
+
+Two images, built from the **repo root** as context so they can see the workspace manifests and
+`common/`. The frontend image serves the built bundle with nginx and reverse-proxies `/api` to
+the backend service, so the browser only ever talks to one origin.
+
+```bash
+export VITE_SUPABASE_URL=https://<project>.supabase.co
+export VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+docker compose up --build
+```
+
+Then the app is on <http://localhost:8080> and the API is on <http://localhost:3000>.
+
+**The two `VITE_*` variables above are build inputs, not runtime settings.** Vite compiles them
+into the JavaScript bundle, so changing one requires rebuilding the frontend image —
+`docker compose up` on its own will not pick it up. The build refuses to run if either is empty,
+because an unset build argument arrives as an empty string and would otherwise produce a bundle
+that silently talks to nothing.
+
+**The backend's variables are separate, and exporting them in your shell is not enough.** Compose
+uses your shell only to interpolate the compose file; what reaches the container is what
+`docker-compose.yml` lists. Supply them either by creating `.env.production` at the repo root
+(the file is optional — when it is missing, the backend exits with the exact list of variables
+Joi wanted) or by exporting them, since each one is declared for pass-through.
+
+`VITE_API_URL` defaults to the relative path `/api` on purpose: nothing about the deployment host
+is baked into the bundle, and nginx routes the call to the backend container.
+
+---
+
 ## Environment Variables
 
 **The authoritative list is the Joi schema** in `backend/src/modules/app/app.module.ts`. It is

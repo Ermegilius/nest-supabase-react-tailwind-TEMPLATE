@@ -26,11 +26,11 @@ infrastructure that proved its worth · **P2** = optional patterns · **P3** = d
 
 ## 📋 Status overview
 
-**25 done · 16 open · 41 total** (as of 2026-08-12). `✅` = done · `⬜` = open. Flip an
+**26 done · 15 open · 41 total** (as of 2026-08-12). `✅` = done · `⬜` = open. Flip an
 item to `✅` here when it lands in **this template**. Ctrl-F the number to jump to the full
 entry.
 
-Landed so far, in thirteen passes:
+Landed so far, in fourteen passes:
 
 - **Build hygiene — #1, #2, #4, #27.** `start:prod` runs for the first time, `dist/` is flat,
   both workspaces compile under `strict` on TypeScript 6.0.3.
@@ -66,6 +66,9 @@ Landed so far, in thirteen passes:
   chore when the required-variables table turned out to be missing two variables the Joi schema
   requires. The env sample was renamed `env.example` in the same pass, and the `.gitignore` grew
   a dotless block so the new spelling still fails closed.
+- **Containers — #6.** Two multi-stage images, an nginx reverse proxy and a compose file, all
+  verified by running the stack rather than by building it. Four defects surfaced that way, none
+  of which fails a build; it also unblocked the half of #14 that had been deferred.
 - **The editor SDK pin — #3.** `.vscode/settings.json` points TypeScript at the workspace copy.
   Cheap, and no longer a matter of luck: with npm's `latest` on 7.x and this stack held on 6.x,
   an unpinned editor disagrees with the build by default rather than by accident.
@@ -94,7 +97,7 @@ too, blank = not re-checked.
 | 3   | W1 · P0 Build/DX  | Pin the workspace TypeScript SDK in `.vscode`             | ✅     | ✗     |
 | 4   | W1 · P0 Build/DX  | Make the build reliable (incremental race)                | ✅     | ▲     |
 | 5   | W1 · P0 Build/DX  | Root Jest config for the monorepo                         | ✅     | ▲     |
-| 6   | W1 · P1 Infra     | Docker multi-stage images + compose                       | ⬜     | ▽     |
+| 6   | W1 · P1 Infra     | Docker multi-stage images + compose                       | ✅     | ▽     |
 | 7   | W1 · P1 Infra     | GitHub Actions CI                                         | ✅     | ▲     |
 | 8   | W1 · P1 Infra     | Pin Node version, align `@types/node`                     | ✅     | ✗     |
 | 9   | W1 · P2 Patterns  | Optional RTK Query data-layer baseline                    | ⬜     | ▽     |
@@ -309,9 +312,9 @@ ts-jest under nodenext, and verify ts-jest supports Jest 30 (this repo pairs
 
 ## P1 — Missing infrastructure
 
-### 6. Docker (multi-stage images + compose)
+### 6. Docker (multi-stage images + compose) — ✅ done 2026-08-12
 
-**Problem.** The template has no containerisation; url-checker needed it, and a clean
+**Problem.** The template had no containerisation; url-checker needed it, and a clean
 monorepo pattern emerged.
 
 **Change.** Add, with the **repo root** as build context (so images see the workspace
@@ -325,10 +328,30 @@ manifests and `common/`):
 - root `docker-compose.yml` (frontend `8080:80`, backend `3000:3000`, `depends_on`) and a
   root `.dockerignore`.
 
-**Caveat.** Native build deps (Rollup / Tailwind-oxide / esbuild) on alpine/musl: npm 11
-lockfiles usually carry cross-platform optional deps, but if a build fails on
-`*-linux-x64-musl`, regenerate the lockfile on Linux or use `npm install` in the build
-stage. **Effort:** M.
+**Caveat, retired.** The musl question was sidestepped rather than answered: both build stages
+run on `node:22-bookworm-slim`, so no `*-linux-x64-musl` package is ever resolved. The frontend
+runtime is still `nginx:alpine`, which compiles nothing.
+
+**Shipped and verified by running, not by building.** Both images build, the stack comes up, and
+`http://localhost:8080` serves the SPA, falls back correctly on a deep link, proxies `/api` to a
+200 and `/api/test-data` to a 401 with the global guard intact. Four defects were found this way
+and none of them fails a build:
+
+1. **`location /api/` never matches `/api`.** The liveness route is `/api` exactly, so it fell
+   through to the SPA block and answered 301 while every deeper path proxied fine — a broken
+   proxy that looks like a working one.
+2. **Exported shell variables do not reach a container.** Compose uses the shell only to
+   interpolate the file. The backend exited on Joi validation until each variable was declared
+   for pass-through with the bare `- NAME` form.
+3. **An unset build argument is an empty string, not an error.** The frontend would have shipped
+   a bundle whose Supabase client was configured with nothing. The refusal now lives in
+   `frontend/Dockerfile`.
+4. **`${VAR:?message}` in compose is the wrong place for that refusal** — interpolation runs on
+   every subcommand, so it broke `docker compose ps` and `logs` too.
+
+`.env.production` is declared optional on purpose: when it is absent the backend exits with the
+exact list of variables Joi wanted, which beats compose refusing over a missing file. All of it
+is in `docs/monorepo-gotchas.md` under "Containers". **Effort spent:** M, as estimated.
 
 ### 7. Continuous integration (GitHub Actions) — ✅ done 2026-08-03
 
@@ -486,8 +509,11 @@ in the Joi schema — a project following the README would have hit a boot failu
 could not explain. The table is now split into required and defaulted, and states that the
 schema, not the sample file, is authoritative.
 
-**Deferred: the Docker run instructions**, because #6 is open. Writing them now would replace
-two false claims with a third. Take this item's remainder with #6.
+**The Docker run instructions were deferred and then landed with #6** on the same day. They were
+held back because writing them against a container setup that did not exist would have replaced
+two false claims with a third; once the stack actually ran, the section could describe what it
+does rather than what it should do. The waiting also paid: three of the four defects #6 uncovered
+are things the instructions would have had to be wrong about.
 
 **Not taken: the screenshot convention.** There are no screenshots, and a convention with no
 instances is a doc describing intentions.
@@ -1236,6 +1262,11 @@ mean "never".
 11. **#3 — the editor's TypeScript SDK pin** (2026-08-12), after a full green audit of the
     previous pass. It updated the gotchas doc in the same commit, which is the rule #13 set:
     that doc had told the reader this repo does _not_ pin the SDK.
+12. **#14 — the README truth-up** (2026-08-12), which stopped being cosmetic when its
+    required-variables table turned out to be missing two variables Joi requires.
+13. **#6 — containers** (2026-08-12), deliberately last of the infra items and deliberately not
+    written until Docker was installed and the stack could actually be run. Every defect it
+    found was invisible to a successful build.
 
 ### Next
 
@@ -1245,9 +1276,7 @@ requires, which is a live defect in shipped software — a clone following it hi
 the doc cannot explain. It survived because nobody re-derives a docs item from the code before
 calling it cosmetic. Treat the remaining P3 items as unaudited rather than as known-harmless.
 
-1. **#6 — Docker**, now the only item with a dependent waiting on it: #14's run instructions
-   were deferred rather than written against a container setup that does not exist.
-2. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
+1. **The rest, per need** — #17/#29/#30/#31/#32 when the feature class first appears (uploads,
    webhooks, cron, runtime assets); #20 with the first real schema; #25/#26 with the first real
    UI; #36/#37 only for projects that are localized / multi-tenant from day one. #9/#10/#11 are
    optional patterns; #12 was decided against; #34 was decided against at template level.

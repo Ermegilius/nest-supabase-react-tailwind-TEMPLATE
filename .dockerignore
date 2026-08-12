@@ -1,0 +1,21 @@
+# Build context is the repo root, so without this the three node_modules trees and both
+# dist/ directories are uploaded to the daemon on every build.
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.vscode
+
+# Never let a real env file into a layer. The dotless spellings are here too, because the
+# ignore rules elsewhere key on the leading dot and a dotless real env file slips past them.
+**/.env
+**/.env.*
+env
+env.*
+!env.example
+
+# Generated, and gitignored for the same reason: a stale copy is worse than none.
+backend/openapi.json
+
+*.md

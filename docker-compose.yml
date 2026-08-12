@@ -1,0 +1,54 @@
+# Both images build from the repo root as context; each names its own Dockerfile.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    # No env file ships inside the image. Supply the real one here — it is read by compose on
+    # the host, not baked into a layer. Marked optional on purpose: when it is missing, Joi
+    # fails with the exact list of variables it wanted, which is a better error than compose
+    # refusing to start over a missing file.
+    env_file:
+      - path: .env.production
+        required: false
+    # Exporting a variable in your shell does NOT put it inside the container — compose uses
+    # the shell only to interpolate this file. Anything the app must see is listed here or
+    # comes from the env_file above. A bare `- NAME` entry passes the host's value through
+    # when it is set and injects nothing when it is not, so it does not clobber the file.
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Must match where a browser actually loads the app. Same-origin /api calls never
+      # trigger CORS, so this only matters if something addresses the API directly.
+      - ALLOWED_ORIGINS=http://localhost:8080
+      - SUPABASE_PROJECT_ID
+      - SUPABASE_DB_PASSWORD
+      - SUPABASE_URL
+      - SUPABASE_STORAGE_URL
+      - SUPABASE_PUBLISHABLE_KEY
+      - SUPABASE_SECRET_KEY_DEFAULT
+      - VITE_SUPABASE_URL
+      - VITE_SUPABASE_PUBLISHABLE_KEY
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      # Build inputs, not runtime settings: these end up inside the JS bundle. Change one and
+      # the image must be rebuilt — `docker compose up` alone will not pick it up.
+      #
+      # An unset variable here becomes an EMPTY STRING with only a warning, which would ship a
+      # frontend whose Supabase client is configured with nothing. The refusal lives in
+      # frontend/Dockerfile instead of a `:?` guard here on purpose: compose interpolates this
+      # file for EVERY subcommand, so `:?` would make `docker compose ps` and `logs` fail too.
+      args:
+        VITE_API_URL: /api
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+    ports:
+      - "8080:80"
+    # Ordering only — it waits for the container to start, not for the API to answer.
+    depends_on:
+      - backend

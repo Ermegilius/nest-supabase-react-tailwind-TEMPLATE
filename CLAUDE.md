@@ -40,6 +40,8 @@ Run from the repo root unless noted.
 | `npm run test:backend:e2e` | pointing `.env.test` at a shared database — `backend/test/global-setup.ts` refuses any non-local Supabase host |
 | `npm run openapi:generate` → `backend/openapi.json` (gitignored) | committing that file — a stale schema is the drift this was adopted to prevent |
 | `npm run generate:types` after editing the `--project-id` placeholder | running it as-shipped — the script contains a literal `<your-project-id>` |
+| `docker compose up --build` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` exported | expecting other exported variables to reach the backend container — compose uses the shell only to interpolate the file |
+| rebuilding the frontend image after changing any `VITE_*` value | restarting the container and expecting the new value — they are compiled into the bundle |
 
 CI (`.github/workflows/ci.yml`) runs `npm ci` → `lint:ci` → `test` → `build`, takes its Node
 version from `.nvmrc`, and then asserts `backend/dist/main.js` exists — because the build can
@@ -211,6 +213,13 @@ by hand before the template runs green.
 `backend/tsconfig.json`, `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, and the
 `resolve.alias` block in `frontend/vite.config.ts`. The `tsconfigPaths` plugin in that same
 Vite config is not a fifth declaration — it re-reads `tsconfig.app.json`.
+
+**The nginx proxy location is `/api`, without a trailing slash, and that is load-bearing.**
+`frontend/nginx.conf` fronts the backend; the app's liveness route is `/api` exactly, which
+`location /api/` does not match. With the slash, that one request falls through to the SPA
+fallback and answers 301 while every deeper path proxies correctly — the proxy looks healthy and
+is not. Keep `proxy_pass http://backend:3000;` without a trailing path too, or the `/api` prefix
+is stripped and the whole API 404s. Verified 2026-08-12 by running the stack.
 
 **Never add `incremental: true` back to `backend/tsconfig.json`.** It looks like a free speed
 win and it is not: `backend/nest-cli.json` sets `deleteOutDir: true`, so `dist/` is wiped
